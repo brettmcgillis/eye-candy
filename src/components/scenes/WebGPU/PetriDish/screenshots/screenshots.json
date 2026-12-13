@@ -1,9 +1,11 @@
 {
   "mainCaption": "",
+  "mainPreset": "Petri",
   "screenshots": [
     {
       "file": "b36cacbfcb.webp",
-      "caption": ""
+      "caption": "",
+      "preset": "Gasoline"
     }
   ]
 }

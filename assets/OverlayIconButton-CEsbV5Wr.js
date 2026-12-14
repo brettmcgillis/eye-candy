@@ -1,1 +1,0 @@
-import{j as o}from"./index-D66OzEHl.js";function s({onClick:n,icon:r,label:t,active:e}){return o.jsx("button",{type:"button",onClick:n,title:t,"aria-label":t,"aria-pressed":e,className:"overlay-icon-button",children:o.jsx(r,{})})}export{s as O};

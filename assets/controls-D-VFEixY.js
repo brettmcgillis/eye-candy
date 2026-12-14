@@ -1,0 +1,1 @@
+import{p as i,P as n}from"./index-DTxT_Et6.js";import{c as o}from"./index-DQcmhfNg.js";function s(e,t={}){return o({label:e,keys:[...n,...Object.keys(t)],options:{...i(),...t},folders:{painting:"Painting"}})}export{s as c};

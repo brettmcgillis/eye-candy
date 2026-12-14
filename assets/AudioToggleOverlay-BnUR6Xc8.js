@@ -1,0 +1,1 @@
+import{j as o}from"./index-B512EZzp.js";import{u as e,A as r}from"./AudioToggle-PwD7l1Td.js";import{S as u}from"./SceneButtonBar-9hy6faAv.js";function n(){const{hasAudio:t}=e();return t?o.jsx(u,{datasetKey:"audioTogglePortal",children:o.jsx(r,{})}):null}export{n as A};

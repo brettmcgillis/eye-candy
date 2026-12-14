@@ -40,6 +40,15 @@ const SOURCE_CHROMATIC_ABERRATION_SCALE = 1.25;
 const SOURCE_CHROMATIC_ABERRATION_CENTER_X = 0.5;
 const SOURCE_CHROMATIC_ABERRATION_CENTER_Y = 0.5;
 
+const HOLE_POSITION = new THREE.Vector3();
+
+// 0 at `far` metres from the hole, 1 at `near`, gathering speed on the way in.
+function getCloseness(camera, { far, near, unit }) {
+  const away = camera.position.distanceTo(HOLE_POSITION) / unit;
+  const t = THREE.MathUtils.clamp((far - away) / (far - near), 0, 1);
+  return t ** 1.8;
+}
+
 const PostEffects = memo(function PostEffects({
   bloomEnabled,
   bloomRadius,
@@ -53,6 +62,7 @@ const PostEffects = memo(function PostEffects({
   chromaticAberrationScale,
   chromaticAberrationStrength,
   overlayEnabled,
+  proximity = null,
   retroAffineDistortion,
   retroColorBleeding,
   retroColorDepthSteps,
@@ -142,6 +152,7 @@ const PostEffects = memo(function PostEffects({
 
     const scenePass = pass(scene, camera);
     const postProcessing = new THREE.RenderPipeline(renderer);
+    const passes = [scenePass];
     let outputNode = scenePass;
 
     if (bloomEnabled) {
@@ -151,6 +162,7 @@ const PostEffects = memo(function PostEffects({
 
       const bloomPass = pass(scene, camera, { depthBuffer: false });
       bloomPass.setLayers(bloomLayers);
+      passes.push(bloomPass);
 
       outputNode = scenePass.add(
         bloom(
@@ -226,6 +238,8 @@ const PostEffects = memo(function PostEffects({
 
     return () => {
       postRef.current = null;
+      passes.forEach((node) => node.dispose());
+      postProcessing.dispose();
       renderer.toneMapping = previousToneMapping;
       renderer.toneMappingExposure = previousToneMappingExposure;
       renderer.outputColorSpace = previousOutputColorSpace;
@@ -291,7 +305,9 @@ const PostEffects = memo(function PostEffects({
     uniforms.retroScanlineIntensity.value = retroScanlineIntensity;
     uniforms.retroScanlineSpeed.value = retroScanlineSpeed;
     uniforms.retroVignetteIntensity.value = retroVignetteIntensity;
-    uniforms.chromaticAberrationStrength.value = chromaticAberrationStrength;
+    uniforms.chromaticAberrationStrength.value =
+      chromaticAberrationStrength *
+      (proximity ? getCloseness(camera, proximity) : 1);
     uniforms.chromaticAberrationScale.value = chromaticAberrationScale;
     uniforms.chromaticAberrationCenter.value.set(
       chromaticAberrationCenterX,

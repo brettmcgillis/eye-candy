@@ -73,6 +73,10 @@ export default function useSceneControls() {
     Camera: folder(cameraControls, COLLAPSED),
     Scene: folder(
       {
+        storyEnabled: {
+          label: 'Guided story',
+          value: initialSnapshot.storyEnabled,
+        },
         setting: {
           label: 'Setting',
           value: initialSnapshot.setting ?? SETTING_INDOOR,

@@ -5,13 +5,16 @@ import { useFrame } from '@react-three/fiber';
 
 import * as THREE from 'three/webgpu';
 
+import { textureFile } from '@utils/appUtils';
+
 import createLegacyBlackHoleVolumeShader from '../shaders/createLegacyBlackHoleVolumeShader';
 import { createLegacyUniforms, syncLegacyUniforms } from './legacyUniforms';
 
-const LEGACY_DISK_TEXTURE_PATH =
-  '/textures/blackhole/legacy-accretion-disk.png';
-const LEGACY_GALAXY_TEXTURE_PATH = '/textures/blackhole/legacy-milkyway.jpg';
-const LEGACY_STAR_TEXTURE_PATH = '/textures/blackhole/legacy-stars.png';
+const LEGACY_DISK_TEXTURE_PATH = textureFile(
+  'blackhole/legacy-accretion-disk.png'
+);
+const LEGACY_GALAXY_TEXTURE_PATH = textureFile('blackhole/legacy-milkyway.jpg');
+const LEGACY_STAR_TEXTURE_PATH = textureFile('blackhole/legacy-stars.png');
 
 const LegacyBlackHole = memo(function LegacyBlackHole({ config }) {
   const [diskTexture, galaxyTexture, starTexture] = useTexture([

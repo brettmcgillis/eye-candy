@@ -2,6 +2,8 @@ import React, { memo, useMemo, useRef } from 'react';
 
 import { useFrame } from '@react-three/fiber';
 
+import * as THREE from 'three';
+
 import BigGulp from '@elements/BigGulp/BigGulp';
 import { Catfood } from '@elements/Catfood/Catfood';
 import DoubleGulp from '@elements/DoubleGulp/DoubleGulp';
@@ -9,6 +11,7 @@ import LaysChips from '@elements/LaysChips/LaysChips';
 import { Snickers } from '@elements/Snickers/Snickers';
 import { SodaCan } from '@elements/SodaCan/SodaCan';
 
+import { bendFromShelf, getPullAge, getShelf } from '../utils/story/shelfPull';
 import { vectorFromObject } from '../utils/vectors';
 
 const STORE_BODIES = [
@@ -74,34 +77,65 @@ function seededRand(seed) {
   return x - Math.floor(x);
 }
 
-const OrbitingBody = memo(function OrbitingBody({ body, center, orbitProps }) {
+const BOUNDS = new THREE.Box3();
+
+const OrbitingBody = memo(function OrbitingBody({
+  body,
+  center,
+  orbitProps,
+  shelf,
+  shelfPull,
+}) {
   const groupRef = useRef(null);
+  const footingRef = useRef(null);
+  const orbit = useRef({ angle: 0, height: 0, radius: 0 });
   // Track accumulated rotation separately so we can seed the starting offset
   const rotState = useRef([...body.initRotation]);
 
   const { metricWorldScale, bodyOrbitRadius, bodyOrbitHeight, bodyOrbitSpeed } =
     orbitProps;
   const bodyScale = orbitProps[body.scaleKey] ?? 1;
-  const orbitRadius =
-    bodyOrbitRadius * body.radiusTier * body.radiusJitter * metricWorldScale;
-  const orbitHeight = bodyOrbitHeight * metricWorldScale;
-  const verticalDrift = 0.05 * metricWorldScale;
+  const orbitRadius = bodyOrbitRadius * body.radiusTier * body.radiusJitter;
 
   useFrame((state, delta) => {
-    if (!groupRef.current) return;
+    const group = groupRef.current;
+    if (!group) return;
 
     const angle = state.clock.elapsedTime * bodyOrbitSpeed + body.phase;
+    const place = orbit.current;
+    place.angle = angle;
+    place.height = bodyOrbitHeight + Math.sin(angle * 1.7) * 0.05;
+    place.radius = orbitRadius;
 
-    groupRef.current.position.set(
-      center.x + Math.cos(angle) * orbitRadius,
-      center.y + orbitHeight + Math.sin(angle * 1.7) * verticalDrift,
-      center.z + Math.sin(angle) * orbitRadius
+    const age =
+      shelf && shelfPull
+        ? getPullAge(shelfPull, shelf, shelfPull.getSeconds())
+        : null;
+    if (age !== null) {
+      if (footingRef.current === null) {
+        group.rotation.set(0, body.initRotation[1], 0);
+        group.updateWorldMatrix(true, true);
+        BOUNDS.setFromObject(group);
+        footingRef.current =
+          (group.position.y - BOUNDS.min.y) / metricWorldScale;
+      }
+      bendFromShelf(place, shelf, footingRef.current, bodyOrbitSpeed, age);
+    }
+
+    group.position.set(
+      center.x + Math.cos(place.angle) * place.radius * metricWorldScale,
+      center.y + place.height * metricWorldScale,
+      center.z + Math.sin(place.angle) * place.radius * metricWorldScale
     );
 
-    rotState.current[0] += delta * body.spin[0];
-    rotState.current[1] += delta * body.spin[1];
-    rotState.current[2] += delta * body.spin[2];
-    groupRef.current.rotation.set(
+    if (age !== null && age < 0) {
+      rotState.current = [0, body.initRotation[1], 0];
+    } else {
+      rotState.current[0] += delta * body.spin[0];
+      rotState.current[1] += delta * body.spin[1];
+      rotState.current[2] += delta * body.spin[2];
+    }
+    group.rotation.set(
       rotState.current[0],
       rotState.current[1],
       rotState.current[2]
@@ -135,6 +169,7 @@ const OrbitingBodies = memo(function OrbitingBodies({
   body5Instances,
   body6Scale,
   body6Instances,
+  shelfPull = null,
 }) {
   const center = useMemo(
     () => vectorFromObject(blackHolePosition),
@@ -221,12 +256,22 @@ const OrbitingBodies = memo(function OrbitingBodies({
     body6Instances,
   ]);
 
-  return instanceConfigs.map((body) => (
+  // Dealt out of step with the body list, so cans are not all taken first.
+  const shelves = useMemo(() => {
+    const count = instanceConfigs.length;
+    return instanceConfigs.map((_, index) =>
+      getShelf((index * 5) % count, count)
+    );
+  }, [instanceConfigs]);
+
+  return instanceConfigs.map((body, index) => (
     <OrbitingBody
       key={body.key}
       body={body}
       center={center}
       orbitProps={orbitProps}
+      shelf={shelves[index]}
+      shelfPull={shelfPull}
     />
   ));
 });

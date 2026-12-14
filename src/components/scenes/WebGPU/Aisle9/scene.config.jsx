@@ -22,7 +22,7 @@ export default {
   id: 'aisle9',
   label: 'Aisle 9',
   channel: 'webgpu',
-  area: 'wip',
+  area: 'showcase',
   icon: SceneIcon,
   Component: lazy(() => import('./Aisle9')),
 };

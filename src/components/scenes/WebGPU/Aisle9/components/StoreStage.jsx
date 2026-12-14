@@ -10,6 +10,7 @@ const DEFAULT_STORE_POSITION = Object.freeze({ x: 0, y: 0, z: 0 });
 const DEFAULT_STORE_ROTATION = Object.freeze({ x: 0, y: 0, z: 0 });
 
 export default function StoreStage({
+  children = null,
   onStoreSpaceChange = null,
   storePosition = DEFAULT_STORE_POSITION,
   storeRotation = DEFAULT_STORE_ROTATION,
@@ -37,6 +38,7 @@ export default function StoreStage({
         <group ref={storeRootRef} scale={storeScale}>
           <SevenElevenLow />
         </group>
+        <group scale={storeScale}>{children}</group>
       </group>
     </group>
   );

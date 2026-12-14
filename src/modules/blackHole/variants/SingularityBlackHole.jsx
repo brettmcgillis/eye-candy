@@ -6,6 +6,8 @@ import { useFrame } from '@react-three/fiber';
 import { uniform } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 
+import { textureFile } from '@utils/appUtils';
+
 import createSingularityBlackHoleVolumeShader from '../shaders/createSingularityBlackHoleVolumeShader';
 
 function createUniforms(config) {
@@ -55,7 +57,7 @@ function createUniforms(config) {
 
 const SingularityBlackHole = memo(function SingularityBlackHole({ config }) {
   const noiseTexture = useTexture(
-    '/textures/blackhole/singularity-noise-deep.png'
+    textureFile('blackhole/singularity-noise-deep.png')
   );
   const uniforms = useMemo(() => createUniforms(config), []);
   const geometry = useMemo(() => new THREE.SphereGeometry(1, 72, 48), []);

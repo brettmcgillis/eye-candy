@@ -18,9 +18,11 @@ export const STORE_VARIANT_AISLE9 = 'aisle9Store';
 export const SETTING_INDOOR = 'indoor';
 export const SETTING_OUTDOOR = 'outdoor';
 
-export const DEFAULT_PRESET = 'Store';
+export const STORY_PRESET = 'Night Shift';
+export const DEFAULT_PRESET = STORY_PRESET;
 
 const CONTROL_KEYS = [
+  'storyEnabled',
   'blackHoleEnabled',
   'blackHoleVariant',
   'orbitingBodiesEnabled',
@@ -178,6 +180,7 @@ export const SURVEILLANCE_SHOT_LABELS = {
 
 // Literal artwork values; new controls require an explicit migration.
 const SAVED_BASE = {
+  storyEnabled: false,
   cameraMode: 'orbit',
   fixedCameraShot: 'surveillance1',
   cameraNear: 0.1,
@@ -879,6 +882,7 @@ const SAVED_BASE = {
 };
 
 export const PRESETS = {
+  'Night Shift': { ...SAVED_BASE, storyEnabled: true },
   Store: { ...SAVED_BASE },
   'Parking Lot': {
     ...SAVED_BASE,
@@ -1446,6 +1450,9 @@ export const PRESETS = {
   'Cam 1 - Med BH': {
     ...SAVED_BASE,
     cameraMode: 'fixed',
+    legacyBlackHoleDiameter: 0.492,
+    legacyDiskDiameter: 1.74,
+    legacyLensDiameter: 2.5,
     singularityLensDiameter: 2.5,
     singularityOriginRadius: 0.18,
     singularityBandWidth: 0.09,
@@ -1467,6 +1474,9 @@ export const PRESETS = {
   'Cam 1 - LG BH': {
     ...SAVED_BASE,
     cameraMode: 'fixed',
+    legacyBlackHoleDiameter: 0.688,
+    legacyDiskDiameter: 2.4,
+    legacyLensDiameter: 3.5,
     singularityLensDiameter: 3.5,
     singularityOriginRadius: 0.3,
     singularityBandWidth: 0.14,
@@ -1548,6 +1558,9 @@ export const PRESETS = {
     ...SAVED_BASE,
     cameraMode: 'fixed',
     fixedCameraShot: 'surveillance2',
+    legacyBlackHoleDiameter: 0.492,
+    legacyDiskDiameter: 1.74,
+    legacyLensDiameter: 2.5,
     singularityLensDiameter: 2.5,
     singularityOriginRadius: 0.18,
     singularityBandWidth: 0.09,
@@ -1572,6 +1585,9 @@ export const PRESETS = {
     ...SAVED_BASE,
     cameraMode: 'fixed',
     fixedCameraShot: 'surveillance2',
+    legacyBlackHoleDiameter: 0.688,
+    legacyDiskDiameter: 2.4,
+    legacyLensDiameter: 3.5,
     singularityLensDiameter: 3.5,
     singularityOriginRadius: 0.3,
     singularityBandWidth: 0.14,
@@ -1655,6 +1671,9 @@ export const PRESETS = {
     ...SAVED_BASE,
     cameraMode: 'fixed',
     fixedCameraShot: 'surveillance3',
+    legacyBlackHoleDiameter: 0.492,
+    legacyDiskDiameter: 1.74,
+    legacyLensDiameter: 2.5,
     singularityLensDiameter: 2.5,
     singularityOriginRadius: 0.18,
     singularityBandWidth: 0.09,
@@ -1679,6 +1698,9 @@ export const PRESETS = {
     ...SAVED_BASE,
     cameraMode: 'fixed',
     fixedCameraShot: 'surveillance3',
+    legacyBlackHoleDiameter: 0.688,
+    legacyDiskDiameter: 2.4,
+    legacyLensDiameter: 3.5,
     singularityLensDiameter: 3.5,
     singularityOriginRadius: 0.3,
     singularityBandWidth: 0.14,

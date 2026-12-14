@@ -6,7 +6,9 @@ import { useFrame } from '@react-three/fiber';
 import { SkyMesh } from 'three/examples/jsm/objects/SkyMesh.js';
 import * as THREE from 'three/webgpu';
 
-const MILKYWAY_PATH = '/textures/blackhole/legacy-milkyway.jpg';
+import { textureFile } from '@utils/appUtils';
+
+const MILKYWAY_PATH = textureFile('blackhole/legacy-milkyway.jpg');
 const SKYBOX_RADIUS = 10000;
 const DEG2RAD = Math.PI / 180;
 

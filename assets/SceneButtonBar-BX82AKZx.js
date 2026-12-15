@@ -1,0 +1,1 @@
+import{j as e}from"./index-wRU3xfKG.js";import{O as a}from"./OverlayPortal-YEy7937J.js";function n({datasetKey:r,children:t}){return e.jsx(a,{datasetKey:r??"sceneButtonBarPortal",children:e.jsx("div",{className:"scene-controls overlay-panel",children:t})})}export{n as S};

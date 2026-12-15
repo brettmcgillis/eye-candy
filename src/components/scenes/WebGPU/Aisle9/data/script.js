@@ -1,4 +1,3 @@
-import { ALLEY_RATS, LOT_RATS, STOCK_RATS } from './ratRuns';
 import SIGHTINGS from './sightings';
 
 // The guided story, in order. `text` is what the dialog box types.
@@ -18,6 +17,8 @@ import SIGHTINGS from './sightings';
 //   find      something to inspect on a walk: the marker, and how near the
 //             visitor must stand to `spot`
 //   explore   hands control to the visitor; never filmed
+//   rats      the cam opens on its own pack of rats, set off afresh; every
+//             other moment shares the pack that lives in its place
 
 const CAMS = {
   cam1: {
@@ -58,17 +59,17 @@ const CAMS = {
 const LOT_CAM = {
   label: 'PARKING LOT',
   look: 'Parking Lot Cam',
-  rats: { runs: LOT_RATS, size: 0.24 },
+  rats: true,
 };
 const ALLEY_CAM = {
   label: 'ALLEY',
   look: 'Back Alley',
-  rats: { runs: ALLEY_RATS, size: 0.25 },
+  rats: true,
 };
 const STOCK_CAM = {
   label: 'STOCK ROOM',
   look: 'Stock Room',
-  rats: { floor: 0.12, runs: STOCK_RATS },
+  rats: true,
 };
 
 const camBeats = (size) =>
@@ -272,6 +273,14 @@ export const STEPS = [
     explore: 'cams',
     goal: 'Check the cameras',
     id: 'checkCams',
+  },
+  {
+    at: '03:11:52',
+    beats: [LOT_CAM, ALLEY_CAM, STOCK_CAM],
+    each: 1.3,
+    film: 3.9,
+    id: 'quietCams',
+    only: 'film',
   },
   {
     ...CAMS.cam1,

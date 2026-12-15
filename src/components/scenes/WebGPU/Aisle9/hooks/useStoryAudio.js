@@ -1,34 +1,33 @@
 import { useEffect } from 'react';
 
+import { useFrame } from '@react-three/fiber';
+
 import useSceneAudioStore from '@store/useSceneAudioStore';
 
-import { getLook, isCctv, isOutdoor } from '../utils/story/steps';
-import { createStoryAudio, renderCues } from '../utils/story/storyAudio';
+import getLevels from '../utils/story/audio/levels';
+import listenerPose from '../utils/story/audio/pose';
+import { isCctv } from '../utils/story/steps';
+import {
+  createStoryAudio,
+  renderCues,
+  renderMuzak,
+} from '../utils/story/storyAudio';
 import useStoryStore from './useStoryStore';
+
+const POSE_SECONDS = 1 / 30;
+const MUZAK_FADE = 3;
 
 let live = null;
 let cues = [];
+let lastPoseAt = -1;
 
 // Every sound goes through here: played if the visitor has sound on, and
 // written down if the story is being filmed.
-export function cue(name, levels) {
+export function cue(name, options) {
   if (useStoryStore.getState().film)
-    cues.push({ at: performance.now() / 1000, levels, name });
+    cues.push({ at: performance.now() / 1000, levels: options, name });
   if (live?.ctx.state === 'running')
-    live.audio.play[name](live.ctx.currentTime, levels);
-}
-
-function getLevels(moment) {
-  const { look } = moment;
-  const preset = getLook(moment);
-  const lens = preset.blackHoleEnabled ? preset.legacyLensDiameter : 0;
-  const distance = isCctv(look) ? 0.45 : 1;
-  const outdoor = isOutdoor(look);
-  return {
-    hum: outdoor ? 0.12 : 0.6,
-    night: outdoor && preset.skyboxMode === 'night' ? 0.7 : 0.05,
-    rumble: Math.min(lens / 3.5, 1) * distance * 0.75,
-  };
+    live.audio.play[name](live.ctx.currentTime, options);
 }
 
 export default function useStoryAudio(moment) {
@@ -44,20 +43,34 @@ export default function useStoryAudio(moment) {
   useEffect(() => {
     if (!audioEnabled) return undefined;
     const ctx = new AudioContext();
-    live = { audio: createStoryAudio(ctx), ctx };
+    const audio = createStoryAudio(ctx);
+    live = { audio, ctx };
     ctx.resume().then(() => {
       const { beat, index, steps } = useStoryStore.getState();
       const step = steps[index];
-      live?.audio.play.mood(
-        ctx.currentTime,
-        getLevels({ ...step, ...step.beats?.[beat] })
-      );
+      if (live?.ctx === ctx)
+        audio.play.mood(
+          ctx.currentTime,
+          getLevels({ ...step, ...step.beats?.[beat] })
+        );
+    });
+    renderMuzak().then((buffer) => {
+      if (live?.ctx === ctx) audio.attachMuzak(buffer, MUZAK_FADE);
     });
     return () => {
-      live = null;
+      if (live?.ctx === ctx) live = null;
       ctx.close();
     };
   }, [audioEnabled]);
+
+  useFrame(({ camera }) => {
+    const { film } = useStoryStore.getState();
+    if (!film && !live) return;
+    const now = performance.now() / 1000;
+    if (film && now - lastPoseAt < POSE_SECONDS * 0.9) return;
+    lastPoseAt = now;
+    cue('listener', listenerPose(camera));
+  }, -0.4);
 
   useEffect(() => {
     cue('mood', getLevels(moment));

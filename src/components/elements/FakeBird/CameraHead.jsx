@@ -32,6 +32,7 @@ function CameraHead({
   ledColor = '#ff2b2b',
   ledBlink = true,
   ledOffset = { x: 0, y: 0, z: 0 }, // nudge the LED in normalized head units
+  ledSize = 0.005, // LED radius in normalized head units
   lensRef = null, // external ref to the swept group (the live lens frame) — used to
   // drive the Bird POV camera from where the lens actually points.
 }) {
@@ -128,7 +129,7 @@ function CameraHead({
           ledBase.z + ledOffset.z,
         ]}
       >
-        <sphereGeometry args={[0.005, 12, 12]} />
+        <sphereGeometry args={[ledSize, 12, 12]} />
         <meshStandardMaterial
           color={ledColor}
           emissive={ledColor}

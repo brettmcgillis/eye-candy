@@ -15,10 +15,12 @@ import openPage from './lib/pageFilm.mjs';
 //   node scripts/aisle9-film.mjs            the video, into output/aisle9
 //   node scripts/aisle9-film.mjs --sheet    one frame per shot, to review
 //   node scripts/aisle9-film.mjs --seconds 8     just the opening
+//   node scripts/aisle9-film.mjs --ig post       another overlay preset
 
 const { values: args } = parseArgs({
   options: {
     fps: { default: '30', type: 'string' },
+    ig: { default: 'reel', type: 'string' },
     out: { default: 'output/aisle9', type: 'string' },
     seconds: { default: '150', type: 'string' },
     server: { default: 'https://localhost:3000', type: 'string' },
@@ -39,7 +41,7 @@ await mkdir(out, { recursive: true });
 const page = await openPage({
   height: HEIGHT / SCALE,
   scale: SCALE,
-  url: `${args.server}/aisle9?preset=Night%20Shift&film=1&ig=reel&noLeva=1`,
+  url: `${args.server}/aisle9?preset=Night%20Shift&film=1&ig=${args.ig}&noLeva=1`,
   width: WIDTH / SCALE,
 });
 
@@ -152,10 +154,15 @@ async function film(startedAt) {
   );
   await writeFile(wav, Buffer.from(sound, 'base64'));
   const mixed = path.join(out, 'aisle9-night-shift.mp4');
+  // One gain for the whole film, so quiet rooms stay quiet beside the black
+  // hole: loudnorm rides every passage up to full volume. The limit sits a
+  // little under -1 dBTP to leave room for AAC overshoot.
+  const gainDb = 7;
+  const limiter = 'alimiter=limit=0.84:attack=5:release=100:level=disabled';
   await run('ffmpeg', [
     ...['-v', 'error', '-y', '-i', silent, '-i', wav],
-    ...['-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5', '-ar', '48000'],
-    ...['-c:a', 'aac', '-b:a', '192k', '-shortest'],
+    ...['-c:v', 'copy', '-af', `volume=${gainDb}dB,${limiter}`],
+    ...['-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '192k', '-shortest'],
     ...['-movflags', '+faststart', mixed],
   ]);
   console.log(`${seconds.toFixed(1)}s video: ${mixed}`);

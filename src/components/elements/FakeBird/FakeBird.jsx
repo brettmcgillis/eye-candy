@@ -72,6 +72,7 @@ function FakeBird({
   camRot: camRotProp, // fine-tune aim (pitch/yaw/roll) on the head frame
   camOffset: camOffsetProp, // slide along head right/up/forward
   ledOffset: ledOffsetProp, // REC LED position (normalized head units)
+  ledSize, // REC LED radius (normalized head units)
   hidden = false, // hide the body (Bird POV: don't sit inside our own lens)
   aimAtCursor = false, // Cursor-Follow: aim the lens at cursorTargetRef instead of sweeping
   cursorTargetRef = null, // ref<THREE.Vector3> world point every head stares at
@@ -306,6 +307,7 @@ function FakeBird({
             sweepSpeed={sweepSpeed}
             ledBlink={ledBlink}
             ledOffset={ledOffset}
+            ledSize={ledSize}
             lensRef={lensRef}
           />,
           headMount

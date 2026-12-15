@@ -24,6 +24,7 @@ const useStoryStore = create((set, get) => ({
   film: false,
   index: 0,
   pending: null,
+  queued: false,
   steps: getSteps(false),
 
   open(film) {
@@ -33,6 +34,7 @@ const useStoryStore = create((set, get) => ({
       film,
       index: 0,
       pending: null,
+      queued: false,
       steps: getSteps(film),
     });
   },
@@ -59,16 +61,20 @@ const useStoryStore = create((set, get) => ({
   },
 
   begin() {
-    const { startedAt } = get();
+    const { queued, startedAt } = get();
     set({
       cover: null,
+      queued: false,
       settling: false,
       startedAt: startedAt ?? performance.now(),
     });
+    if (queued) get().next();
   },
 
   next() {
     const { cover, index, request, revealed, steps } = get();
+    // The title answers a press made while its first frames were still drawing.
+    if (cover && index === 0) set({ queued: true });
     if (cover) return;
     if (steps[index].text && !revealed) set({ revealed: true });
     else request(index + 1);

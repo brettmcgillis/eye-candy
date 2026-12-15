@@ -1,13 +1,15 @@
 import React, { memo, useEffect } from 'react';
 
-import { AudioToggleButton } from '@app/scaffold/overlay/components/AudioToggle';
 import OverlayPortal from '@app/scaffold/overlay/components/OverlayPortal';
 
 import useStoryStore from '../../hooks/useStoryStore';
+import { isCctv } from '../../utils/story/steps';
+import CamButtons from './CamButtons';
 import { EndCard, TitleCard } from './Cards';
 import Cover from './Cover';
 import DialogBox from './DialogBox';
 import ExplorePanel from './ExplorePanel';
+import ReaderNav from './ReaderNav';
 import './story.css';
 
 const CAMS_FOUND_MS = 1200;
@@ -49,9 +51,7 @@ function useStoryKeys(moment) {
 const StoryOverlay = memo(function StoryOverlay({ moment }) {
   const cover = useStoryStore((state) => state.cover);
   const film = useStoryStore((state) => state.film);
-  const index = useStoryStore((state) => state.index);
   const next = useStoryStore((state) => state.next);
-  const back = useStoryStore((state) => state.back);
   const finishGoal = useStoryStore((state) => state.finishGoal);
   useStoryKeys(moment);
 
@@ -64,6 +64,8 @@ const StoryOverlay = memo(function StoryOverlay({ moment }) {
   }, [finishGoal, spotted]);
 
   const reading = Boolean(moment.text);
+  const filmCams =
+    film && !reading && Boolean(moment.beats) && isCctv(moment.look);
 
   return (
     <OverlayPortal datasetKey="aisle9Story">
@@ -71,21 +73,18 @@ const StoryOverlay = memo(function StoryOverlay({ moment }) {
         <Cover kind={cover} />
         {reading && !film ? <div className="story-tap" onClick={next} /> : null}
         {moment.kind === 'title' ? <TitleCard film={film} /> : null}
-        {moment.kind === 'end' ? <EndCard film={film} /> : null}
+        {moment.kind === 'end' ? <EndCard /> : null}
         {reading ? (
           <div className="story-reader">
             <DialogBox key={moment.id} film={film} text={moment.text} />
-            {film ? null : (
-              <div className="story-nav">
-                <button type="button" disabled={index <= 1} onClick={back}>
-                  ◀ Back
-                </button>
-                <AudioToggleButton />
-                <button type="button" data-primary onClick={next}>
-                  Next ▶
-                </button>
-              </div>
-            )}
+            <ReaderNav film={film} />
+          </div>
+        ) : null}
+        {filmCams ? (
+          <div className="story-reader">
+            <div className="story-nav">
+              <CamButtons film />
+            </div>
           </div>
         ) : null}
         {moment.explore ? <ExplorePanel moment={moment} /> : null}

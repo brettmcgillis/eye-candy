@@ -72,6 +72,18 @@ function installFilmClock() {
 }
 /* eslint-enable no-underscore-dangle */
 
+// The dev server reloads every open page when a file is saved, which would
+// start the film over halfway through, so the filmed page never hears it.
+function muteHotReload() {
+  const silence = { close() {}, readyState: 0, send() {} };
+  window.WebSocket = new Proxy(window.WebSocket, {
+    construct: (Socket, [url, protocol]) =>
+      protocol === 'vite-hmr'
+        ? Object.assign(new EventTarget(), silence)
+        : new Socket(url, protocol),
+  });
+}
+
 export default async function openPage({
   height,
   scale = 1,
@@ -203,7 +215,7 @@ export default async function openPage({
       width,
     });
     await send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `(${installFilmClock})()`,
+      source: `(${installFilmClock})();(${muteHotReload})()`,
     });
     await send('Page.navigate', { url });
   } catch (error) {

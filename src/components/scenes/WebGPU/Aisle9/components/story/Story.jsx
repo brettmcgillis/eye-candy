@@ -10,11 +10,13 @@ import { WORLD_SCALE } from '../../utils/story/shots';
 import { getLook, resolveMoment } from '../../utils/story/steps';
 import LotBackdrop from '../LotBackdrop';
 import Stage from '../Stage';
+import Birds from './Birds';
 import Checkpoints, { FindMarker } from './Checkpoints';
 import Director from './Director';
 import Rats from './Rats';
 import StoryCamera from './StoryCamera';
 import StoryOverlay from './StoryOverlay';
+import WarmUp, { holdLoader } from './WarmUp';
 
 const EXTERIOR = modelFile('aisle9Store.glb');
 const INTERIOR = modelFile('711_low.glb');
@@ -51,6 +53,7 @@ function getSeconds() {
 }
 
 const Story = memo(function Story() {
+  holdLoader();
   useStoryAssets();
   const open = useStoryStore((state) => state.open);
   const [opened, setOpened] = useState(false);
@@ -90,9 +93,11 @@ const Story = memo(function Story() {
       />
       {step.checkpoints ? <Checkpoints spots={step.checkpoints} /> : null}
       {step.find ? <FindMarker spot={step.find.marker} /> : null}
-      {moment.rats ? <Rats key={moment.label} {...moment.rats} /> : null}
+      <Rats moment={moment} />
+      <Birds moment={moment} walking={step.explore === 'walk'} />
       <Director holeRef={holeRef} moment={moment} />
       <StoryOverlay moment={moment} />
+      <WarmUp />
     </>
   );
 });

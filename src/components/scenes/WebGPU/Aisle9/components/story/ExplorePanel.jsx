@@ -3,6 +3,7 @@ import React, { memo } from 'react';
 import isMobileDevice from '@utils/isMobileDevice';
 
 import useStoryStore from '../../hooks/useStoryStore';
+import CamButtons from './CamButtons';
 import FindCard from './FindCard';
 import Thumbstick from './Thumbstick';
 
@@ -17,7 +18,6 @@ const ExplorePanel = memo(function ExplorePanel({ moment }) {
   const goalDone = useStoryStore((state) => state.goalDone);
   const index = useStoryStore((state) => state.index);
   const request = useStoryStore((state) => state.request);
-  const turnFeed = useStoryStore((state) => state.turnFeed);
   const cams = moment.explore === 'cams';
 
   if (find === 'open') return <FindCard />;
@@ -46,16 +46,7 @@ const ExplorePanel = memo(function ExplorePanel({ moment }) {
             Inspect dumpster
           </button>
         ) : null}
-        {cams ? (
-          <>
-            <button type="button" onClick={() => turnFeed(-1)}>
-              ◀ Cam
-            </button>
-            <button type="button" onClick={() => turnFeed(1)}>
-              Cam ▶
-            </button>
-          </>
-        ) : null}
+        {cams ? <CamButtons /> : null}
         <button
           type="button"
           data-primary={goalDone}

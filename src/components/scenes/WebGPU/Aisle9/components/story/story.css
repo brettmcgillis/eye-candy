@@ -13,7 +13,9 @@
   --story-night: #0b1024;
   --story-amber: #ffc53d;
   --story-edge: max(1rem, 4vw);
-  --story-floor: 6.25rem;
+  --story-clear-bottom: 0px;
+  --story-clear-top: 0px;
+  --story-floor: max(6.25rem, var(--story-clear-bottom));
 
   position: absolute;
   inset: 0;
@@ -24,12 +26,13 @@
   -webkit-user-select: none;
 }
 
+/* Never fully opaque: Chrome stalls ~2s re-presenting a WebGPU canvas that was wholly covered. */
 .story-cover {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  background: #000;
+  background: rgb(0 0 0 / 99.6%);
   image-rendering: pixelated;
 }
 
@@ -113,8 +116,17 @@
   font:
     0.7rem/1.2 'Story Pixel',
     monospace;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 55%);
   cursor: pointer;
   pointer-events: auto;
+}
+
+.story button:not(.overlay-icon-button):not(:disabled):active,
+.story button[data-pressed='true']:not(.overlay-icon-button),
+.story-link:active {
+  box-shadow: none;
+  filter: brightness(0.72);
+  transform: translateY(3px);
 }
 
 .story button[data-primary='true']:not(.overlay-icon-button),
@@ -141,7 +153,7 @@
 
 .story-goal {
   position: absolute;
-  top: 5.5rem;
+  top: max(5.5rem, var(--story-clear-top));
   left: 50%;
   display: grid;
   gap: 0.4rem;
@@ -248,46 +260,31 @@
   background: var(--story-amber);
 }
 
+/* Not fully opaque, as with .story-cover. */
 .story-card {
+  --menu-floor: var(--story-floor);
+  --room: calc(100cqh - var(--menu-floor) - 11.5rem);
+  --sign: min(135cqw, 125cqh, 200cqh - 25rem, calc(var(--room) * 2.4));
+  --sign-y: calc(3rem + var(--room) / 2);
+
   position: absolute;
   inset: 0;
   overflow: hidden;
+  background: rgb(255 255 255 / 99.6%);
+  container-type: size;
   pointer-events: none;
 }
 
-.story-card img {
-  position: absolute;
-  top: 46%;
-  left: 50%;
-  height: min(110vh, 190vw);
-  max-width: none;
-  transform: translate(-50%, -50%);
-}
-
-/* The sign is the middle two fifths of its image. On the site it takes the
-   room left above the menu, whatever shape the window is. */
-.story-card-title[data-film='false'] {
-  container-type: size;
-}
-
-.story-card-title[data-film='false'] img {
-  --room: calc(100cqh - var(--story-floor) - 11.5rem);
-
-  top: calc(3rem + var(--room) / 2);
-  height: min(110cqh, 190cqw, var(--room) * 2.4);
-}
-
-.story-card-end {
-  --sign: min(135vw, 125vh, 200vh - 25rem);
-
-  background: #fff;
+.story[data-film='true'] .story-card {
+  --sign: min(135cqw, 125cqh);
+  --sign-y: 44cqh;
 }
 
 /* The logo's own stripes, carried out to the edges of a wide screen. */
-.story-card-end::before {
+.story-card::before {
   content: '';
   position: absolute;
-  top: calc(44% - var(--sign) * 0.0596);
+  top: calc(var(--sign-y) - var(--sign) * 0.0596);
   right: 0;
   left: 0;
   height: calc(var(--sign) * 0.1192);
@@ -300,15 +297,19 @@
   );
 }
 
-.story-card-end img {
-  top: 44%;
+.story-card img {
+  position: absolute;
+  top: var(--sign-y);
+  left: 50%;
   width: var(--sign);
   height: var(--sign);
+  max-width: none;
+  transform: translate(-50%, -50%);
 }
 
 .story-menu {
   position: absolute;
-  bottom: var(--story-floor);
+  bottom: var(--menu-floor);
   left: 50%;
   display: grid;
   gap: 0.9rem;
@@ -316,18 +317,72 @@
   transform: translateX(-50%);
 }
 
-@media (min-width: 700px) {
-  .story {
-    --story-floor: 8.5rem;
-  }
+.story-credit {
+  width: 15rem;
+  margin: 0;
+  color: #444;
+  font-size: 1rem;
+  line-height: 1.1;
+  text-align: center;
+}
 
-  .story-card-end .story-menu {
-    bottom: 3rem;
+.story-credit a {
+  color: inherit;
+  pointer-events: auto;
+}
+
+/* Clears the site's corner panels, which the ig overlay presets push inward. */
+@media (max-width: 900px) {
+  .story {
+    --story-clear-bottom: calc(
+      var(--overlay-inset-mobile, 1rem) + var(--overlay-ig-bottom-offset, 0px) +
+        2.75rem
+    );
+    --story-clear-top: calc(
+      var(--overlay-inset-mobile, 1rem) + var(--overlay-ig-top-offset, 0px) +
+        2.75rem
+    );
   }
 }
 
-.story[data-film='true'] .story-reader {
-  bottom: 17.5%;
+@media (min-width: 700px) {
+  .story {
+    --story-floor: max(8.5rem, var(--story-clear-bottom));
+  }
+
+  .story-card {
+    --menu-floor: 3rem;
+  }
+
+  .story-credit {
+    position: absolute;
+    top: calc(100% + 0.8rem);
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%);
+  }
+}
+
+.story[data-film='true'] {
+  --story-floor: max(7.75rem, var(--story-clear-bottom));
+}
+
+.story[data-film='true'] button:not(.overlay-icon-button) {
+  min-height: 2.25rem;
+  padding: 0.45rem 0.7rem;
+}
+
+/* The video is credited in its caption. */
+.story[data-film='true'] .story-credit {
+  display: none;
+}
+
+.story[data-film='true'] .story-nav {
+  margin-top: 0.6rem;
+}
+
+.story[data-film='true'] .story-menu {
+  gap: 0.6rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

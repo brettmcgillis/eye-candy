@@ -1,17 +1,20 @@
-// Where the rats run on each outdoor cam: spots on the exterior model's
-// ground plan, in metres. Every run starts and ends out of sight, behind
-// something or past the edge of the frame.
+// Where the rats run: spots on a model's ground plan, in metres. Every run
+// starts and ends out of sight, behind something or past the edge of the
+// frame; a rat that is still in view there shrinks into the floor.
 //
 //   pack    how many follow the same line
 //   every   seconds from one outing to the next
 //   first   seconds into the shot the leader sets off; negative is mid-run
+//   size    scale of the rat in these runs (about 3.3 x size metres long)
+//   glow    emissive lift, for the security cams' crushed blacks
+//   floor   height of the floor when it is not the walk map's ground
+//   seed    which random stream the run draws from
 export const LOT_RATS = [
   {
     every: 9,
-    first: 1.4,
+    first: -0.2,
     pack: 2,
     path: [
-      [3.4, -7.4],
       [1.2, -7.75],
       [-1.4, -7.7],
       [-3, -6.8],
@@ -140,3 +143,60 @@ export const STOCK_RATS = [
     ],
   },
 ];
+
+export const INDOOR_RATS = [
+  {
+    every: 9,
+    first: 0.8,
+    pack: 1,
+    path: [
+      [5.4, -2.1],
+      [5.25, -3.25],
+      [3.8, -3.4],
+      [1.5, -3.3],
+      [-0.3, -3.45],
+      [-2.4, -3.45],
+      [-4.5, -3.35],
+      [-5.2, -2.3],
+    ],
+  },
+  {
+    every: 10,
+    first: 3.5,
+    pack: 1,
+    path: [
+      [4.6, 1.45],
+      [3.3, 1.55],
+      [1.9, 1.7],
+      [0.9, 1.78],
+    ],
+  },
+  {
+    every: 11,
+    first: 6,
+    pack: 1,
+    path: [
+      [-2.7, 1.7],
+      [-3.6, 1.6],
+      [-4.5, 1.5],
+      [-5.2, 1.1],
+    ],
+  },
+];
+
+const tag = (runs, extra) =>
+  runs.map((run, seed) => ({ glow: 0, seed, ...extra, ...run }));
+
+export const OUTDOOR_RUNS = [
+  ...tag(LOT_RATS, { glow: 1, size: 0.17 }),
+  ...tag(ALLEY_RATS, { glow: 0.8, size: 0.19 }),
+  ...tag(STOCK_RATS, { floor: 0.12, size: 0.2 }),
+];
+
+export const INDOOR_RUNS = tag(INDOOR_RATS, { glow: 0.6, size: 0.15 });
+
+// By day only the first run of each place is used, one rat at a time.
+export const thin = (runs) =>
+  runs
+    .filter(({ seed }) => seed === 0)
+    .map((run) => ({ ...run, every: run.every * 2, pack: 1 }));

@@ -5,11 +5,16 @@ import { useFrame } from '@react-three/fiber';
 import { CameraRig } from '@modules/cameraRig';
 import Bloom from '@postprocessing/WebGPU/bloom/Bloom';
 
+import Alley from './components/Alley';
 import PosedRaccoon from './components/PosedRaccoon';
+import Rain from './components/Rain';
 import Streetlight from './components/Streetlight';
 import TrashScene from './components/TrashScene';
 import WetGround from './components/WetGround';
+import { ALLEY_KEYS, RAIN_KEYS } from './components/getAlleyControls';
+import useRainSetup from './hooks/useRainSetup';
 import useSceneControls from './hooks/useSceneControls';
+import useStablePick from './hooks/useStablePick';
 
 // The sodium-vapor lamp inside the streetlight head, with a subtle flicker.
 const LampLight = React.memo(function LampLight({
@@ -47,6 +52,10 @@ const LampLight = React.memo(function LampLight({
 
 export default function UrbanWildlife() {
   const config = useSceneControls();
+  const alley = useStablePick(config, ALLEY_KEYS);
+  const rain = useStablePick(config, RAIN_KEYS);
+
+  const { rainBounds, rainLights } = useRainSetup(config, alley);
 
   const gunTransform = useMemo(
     () => ({
@@ -147,7 +156,7 @@ export default function UrbanWildlife() {
       <LampLight
         position={[config.streetlightX, config.lampHeight, config.streetlightZ]}
         color={config.lampColor}
-        intensity={config.lampIntensity + 100}
+        intensity={config.lampIntensity}
         distance={config.lampDistance}
         decay={config.lampDecay}
         flicker={config.lampFlicker}
@@ -177,6 +186,19 @@ export default function UrbanWildlife() {
       />
 
       {config.showTrash && <TrashScene cans={trashCans} />}
+
+      {alley.alleyEnabled && <Alley c={alley} />}
+      {rain.rainEnabled && (
+        <Rain
+          count={rain.rainCount}
+          speed={rain.rainSpeed}
+          length={rain.rainLength}
+          opacity={rain.rainOpacity}
+          color={rain.rainColor}
+          bounds={rainBounds}
+          lights={rainLights}
+        />
+      )}
 
       {raccoons.map((r) => (
         <group

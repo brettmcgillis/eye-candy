@@ -5,6 +5,7 @@ import { folder, useControls } from 'leva';
 import usePresetsFolder from '@hooks/usePresetsFolder';
 import { useSceneCameraControls } from '@modules/cameraRig';
 
+import getAlleyControls from '../components/getAlleyControls';
 import PRESETS, {
   DEFAULT_PRESET as DEFAULT_PRESET_KEY,
 } from '../presets/presets';
@@ -181,7 +182,7 @@ export default function useSceneControls() {
         lampIntensity: {
           value: p.lampIntensity,
           min: 0,
-          max: 40,
+          max: 200,
           step: 0.5,
           label: 'Intensity',
         },
@@ -414,6 +415,7 @@ export default function useSceneControls() {
       },
       C
     ),
+    ...getAlleyControls(p),
     Lighting: folder(
       {
         ambientIntensity: {

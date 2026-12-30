@@ -162,4 +162,11 @@ export default function buildStrands(field, { junction, pathDiv }) {
   return { dots, pieces };
 }
 
-export { familyWedge, hiddenArcs, pointAt, SPAN, visibleIntervals };
+export {
+  familyWedge,
+  hiddenArcs,
+  pointAt,
+  SPAN,
+  strokeRadii,
+  visibleIntervals,
+};

@@ -13,6 +13,7 @@ import {
   captureRagdoll,
   createRagdoll,
   enforceJointLimits,
+  pinPose,
   placeRagdoll,
   poseTransforms,
   removeRagdoll,
@@ -58,6 +59,7 @@ export default function useRagdoll(
 
   const setStatue = useCallback(
     (on) => {
+      pinPose(ragdoll, rapier, false);
       if (ragdoll.statue) {
         releaseStatue(world, rapier, ragdoll, ragdoll.statue);
         ragdoll.statue = null;
@@ -84,9 +86,10 @@ export default function useRagdoll(
       placeRagdoll(ragdoll, transforms);
       if (sleep) Object.values(ragdoll.bodies).forEach((body) => body.sleep());
       if (!enabledRef.current) setStatue(true);
+      else if (sleep && !pose.bodies) pinPose(ragdoll, rapier, true);
       setGeneration((g) => g + 1);
     },
-    [ragdoll, setStatue]
+    [pose, ragdoll, rapier, setStatue]
   );
 
   const reset = useCallback(() => {
@@ -105,7 +108,7 @@ export default function useRagdoll(
   useLayoutEffect(reset, [reset]);
 
   useBeforePhysicsStep((w) => {
-    if (!ragdoll) return;
+    if (!ragdoll || ragdoll.pinned) return;
     if (ragdoll.statue) followStatue(ragdoll, ragdoll.statue);
     else enforceJointLimits(ragdoll, w.timestep);
   });

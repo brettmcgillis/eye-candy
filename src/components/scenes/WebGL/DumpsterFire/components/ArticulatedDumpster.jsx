@@ -69,7 +69,9 @@ function setLidBodyAngle(body, lidAngle, itemRotation) {
     return;
   }
 
-  body.setRotation(getLidWorldRotation(lidAngle, itemRotation), true);
+  const worldRot = getLidWorldRotation(lidAngle, itemRotation);
+  body.setRotation(worldRot, true);
+  body.setNextKinematicRotation?.(worldRot);
   body.wakeUp?.();
 }
 
@@ -133,12 +135,14 @@ export default function ArticulatedDumpster({
 
   const handleMouthIntersection = useCallback(
     (payload) => {
+      const data = payload?.other?.rigidBody?.userData;
+      data?.onBinEntry?.();
       if (!igniteOnHit) {
         return;
       }
 
       const { isTrashProjectile, isActiveThrowable, isFlammableTrash } =
-        payload?.other?.rigidBody?.userData ?? {};
+        data ?? {};
 
       if (isFlammableTrash || (isTrashProjectile && isActiveThrowable)) {
         onIgnite?.();
@@ -341,6 +345,7 @@ export default function ArticulatedDumpster({
 
       <RigidBody
         ref={leftLidRef}
+        userData={{ lid: true }}
         type="kinematicPosition"
         colliders="hull"
         position={leftLidPivotPosition}
@@ -357,6 +362,7 @@ export default function ArticulatedDumpster({
 
       <RigidBody
         ref={rightLidRef}
+        userData={{ lid: true }}
         type="kinematicPosition"
         colliders="hull"
         position={rightLidPivotPosition}

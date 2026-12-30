@@ -169,6 +169,20 @@ export async function createBlobCapturer(kernel, { height, width }) {
   const material = look.createBlobMaterial(uniforms, laneTextures);
   let mesh = null;
   let current = null;
+  // The moving artwork has a shader of its own, built only for clips that
+  // use it, and drawn exactly as the scene's MovingBlobField draws it.
+  let moving = null;
+  const movingMaterial = (flows) => {
+    moving ??= { materials: new Map(), motion: look.createFlowUniforms() };
+    const { materials, motion } = moving;
+    if (!materials.has(flows)) {
+      materials.set(
+        flows,
+        look.createBlobMaterial(uniforms, laneTextures, motion, { flows })
+      );
+    }
+    return materials.get(flows);
+  };
 
   // An InstancedMesh's instance-matrix buffer is sized once, at construction,
   // for the count it is given — mirroring why the R3F scene keys its
@@ -202,7 +216,7 @@ export async function createBlobCapturer(kernel, { height, width }) {
 
   return {
     // `config` is a scene-keyed field config (renderOptions.mjs SCENE_KEYS).
-    setField(config) {
+    setField(config, { moves = false } = {}) {
       const field = kernel.blob.fieldFromConfig(config);
       const laneInfo = look.fillLaneTextures(
         laneTextures,
@@ -221,6 +235,18 @@ export async function createBlobCapturer(kernel, { height, width }) {
       activeMesh.count = capacity;
       look.applyFieldToMesh(activeMesh, field, quadMargin);
       activeMesh.rotation.z = ((config.planeRotation ?? 0) * Math.PI) / 180;
+      activeMesh.position.set(0, 0, 0);
+      const flows = kernel.blob.hasLaneFlow(field);
+      activeMesh.material = moves ? movingMaterial(flows) : material;
+      if (moves && flows) {
+        look.setFlowPlan(
+          moving.motion,
+          kernel.blob.planLaneFlow(field, {
+            pathDiv: config.blobPathsPerUnit,
+            stagger: config.blobMotionStagger,
+          })
+        );
+      }
       activeMesh.updateMatrixWorld(true);
       current = { config, field };
       return look.fieldBounds(field, config.planeRotation ?? 0);
@@ -230,6 +256,20 @@ export async function createBlobCapturer(kernel, { height, width }) {
     // rebuild — just the one uniform the shader gates rings against.
     setGrowth(value) {
       uniforms.growthU.value = value;
+    },
+
+    // One moment of the snake or drift clock (blob.motionStateAt), before the
+    // frame is captured with the same `bounds` and `margin`.
+    setMotion(state, { bounds, margin }) {
+      frameCamera(bounds, margin);
+      const { config } = current;
+      look.setFlowState(moving.motion, state);
+      const step = kernel.blob.glideStep(config.blobCanvasSize, {
+        height: camera.top - camera.bottom,
+        width: camera.right - camera.left,
+      });
+      const [x, y] = kernel.blob.glideOffset(state.glide, step);
+      mesh.position.set(x, y, 0);
     },
 
     // A video's per-frame palette drift: refills the lane-colour lookup with
@@ -262,6 +302,7 @@ export async function createBlobCapturer(kernel, { height, width }) {
       post.dispose();
       geometry.dispose();
       material.dispose();
+      moving?.materials.forEach((entry) => entry.dispose());
       look.disposeLaneTextures(laneTextures);
       headless.dispose();
     },

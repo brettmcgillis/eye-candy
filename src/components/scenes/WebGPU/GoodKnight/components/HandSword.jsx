@@ -84,7 +84,7 @@ function HandSword({
 
   useBeforePhysicsStep(() => {
     const s = state.current;
-    if (!dropEnabled || s.loose || !s.held.length) return;
+    if (ragdoll.pinned || !dropEnabled || s.loose || !s.held.length) return;
     const hand = ragdoll.bodies[HAND];
     if (hand.isSleeping()) {
       s.previous = null;

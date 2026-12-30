@@ -1,218 +1,146 @@
-/* eslint-disable no-underscore-dangle */
-import React, { useEffect, useMemo, useRef } from 'react';
+/* eslint-disable no-param-reassign */
+import React, { memo, useEffect, useMemo, useRef } from 'react';
 
-import { useAnimations, useGLTF } from '@react-three/drei';
-import { useGraph } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 
-import { SkeletonUtils } from 'three-stdlib';
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
+import useDracoGltf from '@hooks/useDracoGltf';
 import { modelFile } from '@utils/appUtils';
 
-const MODEL_FILES = {
-  hummingbird: 'hummingbird.glb',
-  kingfisher: 'KingFisher.glb',
-  robin: 'robin__bird.glb',
-};
+import { BIRD_SPECIES, resolveBirdClip } from '../utils/birds';
 
-const DEFAULT_CLIP_BY_MODEL = {
-  hummingbird: 'take 001',
-  kingfisher: 'idleA1_bird',
-  robin: 'Robin_Bird_Idle2',
-};
+Object.values(BIRD_SPECIES).forEach((spec) =>
+  useDracoGltf.preload(modelFile(spec.file))
+);
 
-function resolveClipName(requestedClip, fallbackClip, animations) {
-  const clipNames = (animations || []).map((clip) => clip.name);
+function Bird({
+  anchor = 'chest',
+  anchorsRef = null,
+  animationName = 'auto',
+  animationSpeed = 1,
+  color = '#ffffff',
+  model = 'robin',
+  phaseOffset = 0,
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  scale = 1,
+}) {
+  const anchorGroupRef = useRef();
+  const motionGroupRef = useRef();
+  const lastElapsedRef = useRef(null);
 
-  if (requestedClip && clipNames.includes(requestedClip)) {
-    return requestedClip;
-  }
+  const spec = BIRD_SPECIES[model] || BIRD_SPECIES.robin;
+  const { animations, scene } = useDracoGltf(modelFile(spec.file));
 
-  if (fallbackClip && clipNames.includes(fallbackClip)) {
-    return fallbackClip;
-  }
-
-  return clipNames[0] || null;
-}
-
-function buildTintedMaterials(materials, color) {
-  return Object.fromEntries(
-    Object.entries(materials || {}).map(([name, material]) => {
-      const nextMaterial = material.clone();
-      if (color && nextMaterial.color) {
-        nextMaterial.color.set(color);
+  const { clone, materials } = useMemo(() => {
+    const cloned = SkeletonUtils.clone(scene);
+    const clonedMats = [];
+    cloned.traverse((obj) => {
+      if (obj.isMesh || obj.isSkinnedMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        obj.frustumCulled = false;
+        if (obj.material) {
+          const mat = obj.material.clone();
+          mat.envMapIntensity = 0.95;
+          obj.material = mat;
+          clonedMats.push(mat);
+        }
       }
-      nextMaterial.needsUpdate = true;
-      return [name, nextMaterial];
-    })
-  );
-}
+    });
+    return { clone: cloned, materials: clonedMats };
+  }, [scene]);
 
-function renderRobin(nodes, materials) {
-  return (
-    <group name="Sketchfab_Scene">
-      <primitive object={nodes._rootJoint} />
-      <skinnedMesh
-        name="Object_7"
-        geometry={nodes.Object_7.geometry}
-        material={materials.Robin_Bird_Merge}
-        skeleton={nodes.Object_7.skeleton}
-        rotation={[-1.517, 0, 0]}
-        scale={0.01}
-      />
-    </group>
-  );
-}
+  useEffect(() => {
+    materials.forEach((mat) => {
+      if (mat.color) mat.color.set(color || '#ffffff');
+      mat.needsUpdate = true;
+    });
+  }, [color, materials]);
 
-function renderKingfisher(nodes, materials) {
-  return (
-    <group name="Sketchfab_Scene">
-      <primitive object={nodes.GLTF_created_0_rootJoint} />
-      <skinnedMesh
-        name="Object_566"
-        geometry={nodes.Object_566.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_566.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_569"
-        geometry={nodes.Object_569.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_569.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_572"
-        geometry={nodes.Object_572.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_572.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_575"
-        geometry={nodes.Object_575.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_575.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_578"
-        geometry={nodes.Object_578.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_578.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_581"
-        geometry={nodes.Object_581.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_581.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_584"
-        geometry={nodes.Object_584.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_584.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_587"
-        geometry={nodes.Object_587.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_587.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_590"
-        geometry={nodes.Object_590.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_590.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_593"
-        geometry={nodes.Object_593.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_593.skeleton}
-        scale={0.145}
-      />
-      <skinnedMesh
-        name="Object_596"
-        geometry={nodes.Object_596.geometry}
-        material={materials.body}
-        skeleton={nodes.Object_596.skeleton}
-        scale={0.145}
-      />
-    </group>
+  useEffect(
+    () => () => {
+      materials.forEach((mat) => mat.dispose());
+    },
+    [materials]
   );
-}
 
-function renderHummingbird(nodes, materials) {
+  const mixer = useMemo(() => new THREE.AnimationMixer(clone), [clone]);
+  const activeClipName = useMemo(
+    () => resolveBirdClip(model, animationName, animations),
+    [animationName, animations, model]
+  );
+
+  useEffect(() => {
+    mixer.stopAllAction();
+    const clip = activeClipName
+      ? animations.find((a) => a.name === activeClipName)
+      : animations[0];
+
+    if (!clip) return undefined;
+
+    const action = mixer.clipAction(clip);
+    action.reset().play();
+    if (clip.duration > 0) {
+      action.time = phaseOffset % clip.duration;
+    }
+    mixer.update(0);
+    lastElapsedRef.current = null;
+
+    return () => {
+      action.stop();
+    };
+  }, [activeClipName, animations, mixer, phaseOffset]);
+
+  useEffect(
+    () => () => {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(clone);
+    },
+    [clone, mixer]
+  );
+
+  useFrame((state, delta) => {
+    const elapsed = state.clock.elapsedTime;
+    const prev = lastElapsedRef.current;
+    const dt =
+      prev === null ? Math.min(delta, 0.05) : Math.max(0, elapsed - prev);
+    lastElapsedRef.current = elapsed;
+
+    mixer.update(dt * animationSpeed);
+
+    const anchorGroup = anchorGroupRef.current;
+    if (anchorGroup) {
+      if (anchor === 'finger' && anchorsRef?.current?.ready) {
+        anchorGroup.position.copy(anchorsRef.current.fingerPos);
+        anchorGroup.quaternion.identity();
+      } else if (anchor === 'chest' && anchorsRef?.current?.ready) {
+        anchorGroup.position.copy(anchorsRef.current.chestPos);
+        anchorGroup.quaternion.copy(anchorsRef.current.chestQuat);
+      } else {
+        anchorGroup.position.set(0, 0, 0);
+        anchorGroup.quaternion.identity();
+      }
+    }
+
+    const motionGroup = motionGroupRef.current;
+    if (motionGroup) {
+      const p = ((elapsed + phaseOffset) * Math.PI * 2) / 6;
+      motionGroup.rotation.x = Math.sin(p) * 0.032;
+      motionGroup.rotation.z = Math.sin(p * 0.5 + 1.1) * 0.024;
+    }
+  }, -1);
+
   return (
-    <group name="Sketchfab_Scene">
-      <group name="RootNode" scale={17.754}>
-        <group
-          name="Bird"
-          position={[-2.255, 2.158, -4.582]}
-          rotation={[-1.585, 0.195, 1.709]}
-        >
-          <group name="Object_5">
-            <primitive object={nodes._rootJoint} />
-            <skinnedMesh
-              name="Object_721"
-              geometry={nodes.Object_721.geometry}
-              material={materials.Hummingbird_eyes}
-              skeleton={nodes.Object_721.skeleton}
-            />
-            <skinnedMesh
-              name="Object_722"
-              geometry={nodes.Object_722.geometry}
-              material={materials.Hummingbird_eyelens}
-              skeleton={nodes.Object_722.skeleton}
-            />
-            <skinnedMesh
-              name="Object_723"
-              geometry={nodes.Object_723.geometry}
-              material={materials.Hummingbird_eyelids}
-              skeleton={nodes.Object_723.skeleton}
-            />
-            <skinnedMesh
-              name="Object_725"
-              geometry={nodes.Object_725.geometry}
-              material={materials.Hummingbird_feather}
-              skeleton={nodes.Object_725.skeleton}
-            />
-            <skinnedMesh
-              name="Object_727"
-              geometry={nodes.Object_727.geometry}
-              material={materials.Hummingbird_body}
-              skeleton={nodes.Object_727.skeleton}
-            />
-            <skinnedMesh
-              name="Object_728"
-              geometry={nodes.Object_728.geometry}
-              material={materials.Hummingbird_peck}
-              skeleton={nodes.Object_728.skeleton}
-            />
-            <skinnedMesh
-              name="Object_729"
-              geometry={nodes.Object_729.geometry}
-              material={materials.Hummingbird_leg}
-              skeleton={nodes.Object_729.skeleton}
-            />
-            <skinnedMesh
-              name="Object_730"
-              geometry={nodes.Object_730.geometry}
-              material={materials.Hummingbird_tongue}
-              skeleton={nodes.Object_730.skeleton}
-            />
-            <skinnedMesh
-              name="Object_732"
-              geometry={nodes.Object_732.geometry}
-              material={materials.Hummingbird_feather}
-              skeleton={nodes.Object_732.skeleton}
-            />
+    <group ref={anchorGroupRef} dispose={null}>
+      <group position={position} rotation={rotation} scale={scale}>
+        <group ref={motionGroupRef} rotation={[0, spec.baseRotationY, 0]}>
+          <group scale={spec.baseScale}>
+            <group position={spec.footOffset}>
+              <primitive object={clone} />
+            </group>
           </group>
         </group>
       </group>
@@ -220,75 +148,4 @@ function renderHummingbird(nodes, materials) {
   );
 }
 
-export default function Bird({
-  animationName,
-  color,
-  model,
-  position,
-  rotation,
-  scale,
-  ...props
-}) {
-  const group = useRef();
-  const fileName = MODEL_FILES[model] || MODEL_FILES.robin;
-  const { scene, animations } = useGLTF(modelFile(fileName));
-  const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
-  const { nodes, materials } = useGraph(clone);
-  const { actions } = useAnimations(animations, group);
-  const fallbackClip =
-    DEFAULT_CLIP_BY_MODEL[model] || DEFAULT_CLIP_BY_MODEL.robin;
-  const activeClip = useMemo(() => {
-    return resolveClipName(animationName, fallbackClip, animations);
-  }, [animationName, animations, fallbackClip]);
-
-  useEffect(() => {
-    const action = activeClip ? actions?.[activeClip] : null;
-
-    if (!action) return undefined;
-
-    Object.values(actions || {}).forEach((existingAction) => {
-      existingAction?.stop();
-    });
-
-    action.reset().fadeIn(0.15).play();
-
-    return () => {
-      action.fadeOut(0.15);
-    };
-  }, [actions, activeClip]);
-
-  const tintedMaterials = useMemo(() => {
-    return buildTintedMaterials(materials, color);
-  }, [color, materials]);
-
-  const modelMarkup = useMemo(() => {
-    if (model === 'hummingbird') {
-      return renderHummingbird(nodes, tintedMaterials);
-    }
-
-    if (model === 'kingfisher') {
-      return renderKingfisher(nodes, tintedMaterials);
-    }
-
-    return renderRobin(nodes, tintedMaterials);
-  }, [model, nodes, tintedMaterials]);
-
-  return (
-    <group
-      ref={group}
-      position={position}
-      rotation={rotation}
-      scale={scale}
-      {...props}
-      dispose={null}
-    >
-      {modelMarkup}
-    </group>
-  );
-}
-
-Bird.displayName = 'Bird';
-
-useGLTF.preload(modelFile('hummingbird.glb'));
-useGLTF.preload(modelFile('KingFisher.glb'));
-useGLTF.preload(modelFile('robin__bird.glb'));
+export default memo(Bird);

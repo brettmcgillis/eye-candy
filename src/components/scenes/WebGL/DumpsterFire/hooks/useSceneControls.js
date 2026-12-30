@@ -405,6 +405,11 @@ export default function useSceneControls() {
             label: 'Show Overlay',
             value: initialPresetSnapshot.showOverlay ?? true,
           },
+          overlayMode: {
+            label: 'Overlay Buttons',
+            value: initialPresetSnapshot.overlayMode ?? 'Classic',
+            options: ['Classic', 'Games 64'],
+          },
         },
         { collapsed: true }
       ),
@@ -896,6 +901,7 @@ ${allEntries}
     editSplines,
     igniteOnHit,
     showOverlay,
+    overlayMode,
     physicsDebug,
     cursorAttractorEnabled,
     showCursorAttractor,
@@ -1039,6 +1045,7 @@ ${allEntries}
     igniteOnHit,
     igniteFire,
     showOverlay,
+    overlayMode,
     physicsDebug,
     camera,
     cameraApiRef,

@@ -6,14 +6,20 @@ export {
   worldTransform,
 } from './framing';
 export { default as buildForm } from './form';
+export { default as buildTubeFlow } from './flow';
+export { default as buildMovingTubes } from './moving';
 export { default as buildMembrane, membraneActive } from './membrane';
 export { default as membraneLevels } from './membraneLevels';
 export { MESH_KEYS, default as buildTubeMesh } from './mesh';
 export {
-  default as growAt,
-  growClipSeconds,
+  driftOffset,
+  driftView,
+  hasSnakes,
   inflateClipSeconds,
   pressureAt,
+  snakeCycleSeconds,
+  snakeOptionsOf,
+  snakeStateAt,
 } from './motion';
 export { default as rollTubeConfig } from './rollConfig';
 export { default as verifyTubes } from './verify';

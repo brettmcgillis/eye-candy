@@ -1,125 +1,125 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+/* eslint-disable no-param-reassign */
+import React, { memo, useEffect, useMemo, useRef } from 'react';
 
-import { useAnimations, useGLTF } from '@react-three/drei';
-import { useGraph } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 
-import { SkeletonUtils } from 'three-stdlib';
+import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
+import useDracoGltf from '@hooks/useDracoGltf';
 import { modelFile } from '@utils/appUtils';
 
-const POSE_TO_CLIP = {
-  one_in_the_hand: 'one_in_the_hand',
-  two_in_the_chest: 'two_in_the_chest',
-};
+import { applySkeletonPose, captureRestRotations } from '../utils/skeletonPose';
 
-function SceneSkeleton({ pose, ...props }) {
-  const group = useRef();
-  const { scene, animations } = useGLTF(modelFile('/male_skeleton.glb'));
-  const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
-  const { nodes, materials } = useGraph(clone);
-  const { actions } = useAnimations(animations, group);
-  const clipName = POSE_TO_CLIP[pose] || POSE_TO_CLIP.one_in_the_hand;
+const SCRATCH_P2 = new THREE.Vector3();
+const SCRATCH_P3 = new THREE.Vector3();
+const SCRATCH_CHEST_POS = new THREE.Vector3();
+const SCRATCH_CHEST_QUAT = new THREE.Quaternion();
+const SCRATCH_CHEST_SCALE = new THREE.Vector3();
+
+function SceneSkeleton({
+  anchorsRef = null,
+  boneRoughness = 0.62,
+  boneTint = '#efe4d2',
+  motionScale = 1,
+  pose = 'one_in_the_hand',
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  scale = 0.1,
+}) {
+  const groupRef = useRef();
+  const { scene } = useDracoGltf(modelFile('/male_skeleton.glb'));
+
+  const { bones, clone, materials, rest } = useMemo(() => {
+    const cloned = SkeletonUtils.clone(scene);
+    const boneMap = {};
+    const clonedMaterials = [];
+
+    cloned.traverse((obj) => {
+      if (obj.isBone) {
+        boneMap[obj.name] = obj;
+      }
+      if (obj.isMesh || obj.isSkinnedMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        obj.frustumCulled = false;
+        if (obj.material) {
+          const mat = obj.material.clone();
+          mat.envMapIntensity = 0.75;
+          obj.material = mat;
+          clonedMaterials.push(mat);
+        }
+      }
+    });
+
+    return {
+      bones: boneMap,
+      clone: cloned,
+      materials: clonedMaterials,
+      rest: captureRestRotations(cloned),
+    };
+  }, [scene]);
 
   useEffect(() => {
-    const action = actions?.[clipName];
+    materials.forEach((mat) => {
+      if (mat.color) mat.color.set(boneTint);
+      if (typeof mat.roughness === 'number') mat.roughness = boneRoughness;
+      mat.needsUpdate = true;
+    });
+  }, [boneRoughness, boneTint, materials]);
 
-    if (!action) return undefined;
+  useEffect(
+    () => () => {
+      materials.forEach((mat) => mat.dispose());
+    },
+    [materials]
+  );
 
-    action.reset().fadeIn(0.15).play();
+  // Run before Bird/Branch frame updates so anchors reflect the current frame's pose.
+  useFrame((state) => {
+    const elapsed = state.clock.elapsedTime;
+    applySkeletonPose(bones, rest, pose, elapsed, motionScale);
 
-    return () => {
-      action.fadeOut(0.15);
-    };
-  }, [actions, clipName]);
+    if (!groupRef.current || !anchorsRef) return;
+
+    groupRef.current.updateMatrixWorld(true);
+
+    const chestBone = bones.chest_04;
+    if (chestBone) {
+      chestBone.matrixWorld.decompose(
+        SCRATCH_CHEST_POS,
+        SCRATCH_CHEST_QUAT,
+        SCRATCH_CHEST_SCALE
+      );
+      anchorsRef.current.chestPos.copy(SCRATCH_CHEST_POS);
+      anchorsRef.current.chestQuat.copy(SCRATCH_CHEST_QUAT);
+    }
+
+    const idx2 = bones.rIndex2_026;
+    const idx3 = bones.rIndex3_027;
+    if (idx2 && idx3) {
+      idx2.getWorldPosition(SCRATCH_P2);
+      idx3.getWorldPosition(SCRATCH_P3);
+      anchorsRef.current.fingerPos.copy(SCRATCH_P2).lerp(SCRATCH_P3, 0.42);
+      anchorsRef.current.fingerPos.y += 0.002;
+    }
+
+    anchorsRef.current.ready = true;
+  }, -2);
 
   return (
-    <group ref={group} {...props} dispose={null}>
-      <group>
-        <group rotation={[-Math.PI / 2, 0, 0]}>
-          <group rotation={[Math.PI / 2, 0, 0]} scale={0.01}>
-            <group>
-              <group>
-                <primitive object={nodes._rootJoint} />
-                <skinnedMesh
-                  geometry={nodes.Object_6.geometry}
-                  material={materials.ArmsHands}
-                  skeleton={nodes.Object_6.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_7.geometry}
-                  material={materials.HipsLegs}
-                  skeleton={nodes.Object_7.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_8.geometry}
-                  material={materials.Sacrum}
-                  skeleton={nodes.Object_8.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_9.geometry}
-                  material={materials.HipCartilage}
-                  skeleton={nodes.Object_9.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_10.geometry}
-                  material={materials.Discs}
-                  skeleton={nodes.Object_10.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_11.geometry}
-                  material={materials.Ribs}
-                  skeleton={nodes.Object_11.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_12.geometry}
-                  material={materials.Sternum}
-                  skeleton={nodes.Object_12.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_13.geometry}
-                  material={materials.RibCartilage}
-                  skeleton={nodes.Object_13.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_14.geometry}
-                  material={materials.Spine}
-                  skeleton={nodes.Object_14.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_15.geometry}
-                  material={materials.Hyoid}
-                  skeleton={nodes.Object_15.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_16.geometry}
-                  material={materials.Cranium}
-                  skeleton={nodes.Object_16.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_17.geometry}
-                  material={materials.UpperTeeth}
-                  skeleton={nodes.Object_17.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_18.geometry}
-                  material={materials.Mandible}
-                  skeleton={nodes.Object_18.skeleton}
-                />
-                <skinnedMesh
-                  geometry={nodes.Object_19.geometry}
-                  material={materials.LowerTeeth}
-                  skeleton={nodes.Object_19.skeleton}
-                />
-                <group />
-              </group>
-            </group>
-          </group>
-        </group>
-      </group>
+    <group
+      ref={groupRef}
+      dispose={null}
+      position={position}
+      rotation={rotation}
+      scale={scale}
+    >
+      <primitive object={clone} />
     </group>
   );
 }
 
-export default React.memo(SceneSkeleton);
+export default memo(SceneSkeleton);
 
-useGLTF.preload(modelFile('/male_skeleton.glb'));
+useDracoGltf.preload(modelFile('/male_skeleton.glb'));

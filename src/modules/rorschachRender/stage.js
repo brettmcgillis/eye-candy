@@ -402,17 +402,19 @@ function createRorschachStage({
         input.rgb.add(glow.rgb),
         max(input.a, max(glow.r, max(glow.g, glow.b))).min(1)
       );
-    post.outputNode = options.bloom
-      ? glowOver(
+    const bloomPass = options.bloom
+      ? bloomModule.bloom(
           scenePass,
-          bloomModule.bloom(
-            scenePass,
-            bloomUniforms.strength,
-            bloomUniforms.radius,
-            bloomUniforms.threshold
-          )
+          bloomUniforms.strength,
+          bloomUniforms.radius,
+          bloomUniforms.threshold
         )
-      : scenePass;
+      : null;
+    post.outputNode = bloomPass ? glowOver(scenePass, bloomPass) : scenePass;
+    // The passes own GPU render targets sized to the frame. Left undisposed,
+    // every test a capturer switches to keeps ~30MB at 480x854.
+    disposables.push(scenePass, post);
+    if (bloomPass) disposables.push(bloomPass);
 
     session = {
       bloom: options.bloom,

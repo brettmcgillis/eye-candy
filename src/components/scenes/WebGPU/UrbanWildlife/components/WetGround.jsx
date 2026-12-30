@@ -35,6 +35,8 @@ import {
 } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 
+import { splashRipples } from '../utils/alley/splashes';
+
 // Poly Haven asphalt_02 PBR set (in public/textures/asphalt/). The normal is an
 // OpenGL-convention .exr, loaded via EXRLoader since useTexture can't read EXR.
 const ASPHALT = {
@@ -132,6 +134,7 @@ const getRipples = Fn(([uvCoord, t]) => {
  */
 export default function WetGround({
   size = 44,
+  splashes = null,
   asphaltColor,
   puddleColor,
   puddleScale,
@@ -207,6 +210,7 @@ export default function WetGround({
       planar.mul(u.rippleScale),
       time.mul(u.rippleSpeed)
     )
+      .add(splashes ? splashRipples(splashes, planar).mul(0.6) : vec2(0))
       .mul(u.rippleStrength)
       .mul(mask)
       .toVar();
@@ -224,7 +228,7 @@ export default function WetGround({
     m.emissiveNode = refl.mul(u.tint).mul(reflWeight);
 
     return m;
-  }, [u, reflection, baseMap, normalTex, roughMap]);
+  }, [u, reflection, baseMap, normalTex, roughMap, splashes]);
 
   useEffect(() => {
     u.asphalt.value.set(asphaltColor);

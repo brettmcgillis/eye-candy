@@ -5,7 +5,7 @@
 // for the arrangement this mirrors.
 export { fieldBounds } from '@modules/trucheterieBlob';
 
-export { default as buildBlobColorNode } from './blobShader';
+export { default as buildBlobColorNode, laneFill } from './blobShader';
 export { arcFamily, sectorMask, strokeMask, toCanonicalSide } from './blobArcs';
 export { debugCellsMask, debugConnectorsMask } from './blobDebug';
 export {
@@ -38,3 +38,9 @@ export {
   spectrumColor,
 } from './palette';
 export { acesFilmic, acesFilmicHex } from './toneMap';
+export {
+  createFlowUniforms,
+  insideFront,
+  setFlowPlan,
+  setFlowState,
+} from './flow';

@@ -244,6 +244,7 @@ const SAVED_BASE = {
   fireAudioOffsetY: 0.5,
   fireAudioOffsetZ: 0,
   showOverlay: true,
+  overlayMode: 'Classic',
   smokeType_0: 'Particle',
   showSmokeVolume_0: false,
   enableAttractors_0: true,
@@ -946,6 +947,7 @@ export const PRESET_CONTROL_KEYS = Object.freeze(
 
 export const PRESETS = {
   Default: { ...SAVED_BASE },
+  DumpsterFire64: { ...SAVED_BASE, overlayMode: 'Games 64' },
   Ignition: { ...SAVED_BASE, showEffects: false, igniteOnHit: true },
   'Brick Blaster': {
     ...SAVED_BASE,

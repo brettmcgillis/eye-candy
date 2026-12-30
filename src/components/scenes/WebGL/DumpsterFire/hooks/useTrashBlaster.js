@@ -18,6 +18,7 @@ import {
   getNormalizedPointerPosition,
   getParkedShotPosition,
 } from '../utils/sceneUtils';
+import useGame from './useGame';
 import useThrowWhooshAudio from './useThrowWhooshAudio';
 import useTrashBlasterStore from './useTrashBlasterStore';
 
@@ -318,6 +319,13 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
     (pointerPosition = new THREE.Vector2(0, 0)) => {
       const config = shotConfigRef.current;
       const shot = createTrashBlast(cameraRef.current, pointerPosition, config);
+      const { mode, shots } = useGame.getState();
+      if (mode?.lineup) {
+        const key = mode.lineup[shots];
+        if (!key) return;
+        shot.asset =
+          SHOT_ASSET_OPTIONS[INSTANCED_TRASH_POOL_META[key].assetIndex];
+      }
       const poolMeta = INSTANCED_TRASH_POOL_META[shot.asset.key];
       const bodies = shotBodiesRef.current[shot.asset.key];
 
@@ -332,7 +340,7 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
       nextShotSlotRef.current[shot.asset.key] =
         (nextSlotOffset + 1) % SHOT_POOL_SLOTS_PER_ASSET;
 
-      if (!body) {
+      if (!body || !useGame.getState().takeShot()) {
         return;
       }
 
@@ -518,14 +526,14 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
     };
 
     const handlePointerDown = (event) => {
+      if (useGame.getState().menu) return;
       if (event.button !== 0) {
         return;
       }
 
-      const interaction = resolveInteractiveSession(
-        event.clientX,
-        event.clientY
-      );
+      const interaction = useGame.getState().mode
+        ? null
+        : resolveInteractiveSession(event.clientX, event.clientY);
 
       pointerDownRef.current = {
         x: event.clientX,
@@ -541,6 +549,10 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
     };
 
     const handlePointerMove = (event) => {
+      if (useGame.getState().mode) {
+        applyCursor('auto');
+        return;
+      }
       const pointerDown = pointerDownRef.current;
       const interaction = pointerDown?.interaction;
 
@@ -596,6 +608,7 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
       setPointerInteractionActive(false);
 
       const isHovering =
+        !useGame.getState().mode &&
         isPointerOverCanvas(event.clientX, event.clientY) &&
         Boolean(resolveInteractiveSession(event.clientX, event.clientY));
 
@@ -654,7 +667,11 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
     };
 
     const handleKeyDown = (event) => {
-      if (event.code !== 'Space' || event.repeat) {
+      if (
+        event.code !== 'Space' ||
+        event.repeat ||
+        event.target.closest?.('button, input, textarea, [contenteditable]')
+      ) {
         return;
       }
 

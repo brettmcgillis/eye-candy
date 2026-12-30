@@ -12,7 +12,7 @@ const linear = (c) => SRGB_TO_LINEAR[Math.round(c)];
 // The 2D lane colours, per chain sample: the same channel solve and palette
 // modes as the flat field (with Weave's joins when the junctions weave), so
 // a seed's tubes wear its 2D colours. Wires take the stroke colour.
-export function laneOptions(config, phase = 0) {
+function laneOptions(config, phase = 0) {
   return {
     exact: config.blobPaletteExact,
     fallback: config.bgColor,

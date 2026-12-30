@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { PiArrowClockwiseBold, PiDiceFiveBold } from 'react-icons/pi';
 
+import { AudioToggleButton } from '@app/scaffold/overlay/components/AudioToggle';
 import OverlayIconButton from '@app/scaffold/overlay/components/OverlayIconButton';
 import SceneButtonBar from '@app/scaffold/overlay/components/SceneButtonBar';
 
@@ -11,6 +12,7 @@ import SceneButtonBar from '@app/scaffold/overlay/components/SceneButtonBar';
 function ButtonOverlay({ onRegenerate, onReseed }) {
   return (
     <SceneButtonBar datasetKey="rorschachOverlayPortal">
+      <AudioToggleButton />
       <OverlayIconButton
         onClick={onRegenerate}
         icon={PiDiceFiveBold}

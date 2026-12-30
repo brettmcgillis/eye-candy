@@ -6,6 +6,7 @@
 // takes its defaults from it. Dependency-free `.mjs` for the same reason as
 // Rorschach's and Flora's — see docs/flora-pipeline.md.
 import createOptionSchema, {
+  choice,
   color,
   flag,
   num,
@@ -212,6 +213,73 @@ const GENERATOR = {
   }),
 };
 
+const motionTime = (label, value, min, max, step, help) =>
+  num('video', null, label, value, min, max, step, { help, scope: 'video' });
+
+// How the scene's Motion control plays a field; the snake and drift videos
+// read the same keys, so a sidecar's preset replays its clip in the browser.
+export const MOTION = {
+  blobMotionMode: choice(
+    'video',
+    null,
+    'Motion',
+    ['off', 'flow', 'drift'],
+    'off',
+    { sceneOnly: true }
+  ),
+  blobDriftExit: choice(
+    'video',
+    null,
+    'Drift Exit',
+    ['leave', 'unspool'],
+    'leave',
+    {
+      help: 'drift: the finished design is left behind whole, or snakes back out as the camera glides away',
+      scope: 'video',
+    }
+  ),
+  blobGrowSeconds: motionTime(
+    'Snake Seconds',
+    5,
+    0.5,
+    30,
+    0.25,
+    'snake/drift: seconds for the design to snake in'
+  ),
+  blobHoldSeconds: motionTime(
+    'Hold Seconds',
+    2.25,
+    0,
+    20,
+    0.25,
+    'snake/drift: seconds the finished design is held'
+  ),
+  blobExitSeconds: motionTime(
+    'Exit Seconds',
+    3,
+    0,
+    30,
+    0.25,
+    'snake: seconds for the design to snake back out; 0 cuts straight to the loop'
+  ),
+  blobDriftGlideSeconds: motionTime(
+    'Glide Seconds',
+    2,
+    0.5,
+    10,
+    0.1,
+    'drift: seconds for the 45° glide to the next empty field'
+  ),
+  blobMotionStagger: motionTime(
+    'Stagger',
+    0.75,
+    0,
+    1,
+    0.05,
+    'snake/drift: how long the small strokes wait for the big ones; 0 sends everything out together'
+  ),
+};
+
 const LOOK = {
   blobPalette: {
     default: PALETTE_NONE,
@@ -321,9 +389,9 @@ const RENDER = {
   ...standard.overlayOptions(),
 
   mode: standard.mode(
-    ['montage', 'growth', 'flow', 'stream'],
+    ['montage', 'snake', 'drift', 'growth', 'flow', 'stream'],
     'montage',
-    'montage: a cut per field; growth: a front spreads from the centre, drawing each ring, then recedes; flow: the grown field with its palette flowing through the channels; stream: Spectrum lanes, the gradient travelling along every lane'
+    'montage: a cut per field; snake: the design snakes in, holds and snakes back out; drift: it snakes in, then the camera glides 45° to an empty field where the next begins; growth: a front spreads from the centre, drawing each ring, then recedes; flow: the grown field with its palette flowing through the channels; stream: Spectrum lanes, the gradient travelling along every lane'
   ),
   ...standard.videoFormats(),
   fps: standard.fps(),
@@ -363,6 +431,7 @@ export const RENDER_OPTIONS = {
   ...GENERATOR,
   ...LOOK,
   ...RENDER,
+  ...MOTION,
 };
 
 const SECTION_LABELS = {

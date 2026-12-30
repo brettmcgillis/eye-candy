@@ -7,7 +7,7 @@ import { Plane, Raycaster, Vector2, Vector3 } from 'three';
 
 import { mulberry32 } from '@utils/noise2d';
 
-import { PICK_GROUPS } from '../utils/ragdoll';
+import { PICK_GROUPS, pinPose } from '../utils/ragdoll';
 import { pierceGap, swordFrame } from '../utils/swordPlacement';
 
 const STAB_REACH = 0.7;
@@ -64,6 +64,7 @@ function Interaction({
         hitBody === statue?.body || segmentOf.has(hitBody.handle);
       const body = statue && onCorpse ? statue.body : hitBody;
       event.stopImmediatePropagation();
+      if (onCorpse) pinPose(ragdoll, rapier, false);
 
       if (mode === 'stab') {
         const segment =

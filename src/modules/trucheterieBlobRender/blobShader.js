@@ -18,8 +18,40 @@ import {
 import { arcFamily, sectorMask, strokeMask } from './blobArcs';
 import { debugCellsMask, debugConnectorsMask } from './blobDebug';
 import capColor from './capShader';
+import { laneReveal } from './flow';
 import { growthMask, revealDepth } from './growth';
 import { isReturn, triangleDistance } from './triangleArcs';
+
+// A lane's colour `u` of the way along its piece.
+export function laneFill(
+  { laneTextures, spectrumBlendU, spectrumPhaseU, spectrumU, stopCountU },
+  slotCoord,
+  u
+) {
+  const flatFill = textureLoad(laneTextures.colors, slotCoord).rgb;
+
+  // Spectrum: the lane's distance along its whole channel picks a position
+  // in the palette, offset per channel, wrapping last stop into first.
+  const piece = textureLoad(laneTextures.along, slotCoord);
+  const position = piece.w
+    .add(piece.x.add(piece.y.mul(u)).mul(piece.z).mul(stopCountU))
+    .add(spectrumPhaseU);
+  const wrapped = position.sub(
+    position.div(stopCountU).floor().mul(stopCountU)
+  );
+  const index = wrapped.floor();
+  const next = select(
+    index.add(1).greaterThanEqual(stopCountU),
+    0,
+    index.add(1)
+  );
+  const spectrum = mix(
+    textureLoad(laneTextures.stops, ivec2(int(index), int(0))).rgb,
+    textureLoad(laneTextures.stops, ivec2(int(next), int(0))).rgb,
+    wrapped.sub(index).mul(spectrumBlendU)
+  );
+  return mix(flatFill, spectrum, spectrumU);
+}
 
 export default function buildBlobColorNode({
   painting,
@@ -29,6 +61,7 @@ export default function buildBlobColorNode({
   growthU,
   laneTextures,
   maxLanesU,
+  motion = null,
   pathDivU,
   penHalfWidthU,
   quadMarginU,
@@ -71,29 +104,48 @@ export default function buildBlobColorNode({
             spectrumPhaseU,
             stopCountU,
             growthU,
+            motion,
           },
           attribute('instanceMeta', 'vec2').y
         )
       );
     }).Else(() => {
+      const pixel = vec2(q.x.dFdx(), q.x.dFdy()).length().max(0.0001);
       const first = arcFamily(q, conn0.x, conn0.y, size, pathDivU);
       const second = arcFamily(q, conn1.x, conn1.y, size, pathDivU);
+      const revealOf = (family, slot) =>
+        motion
+          ? laneReveal(motion, family, {
+              cell: instanceIndex,
+              pathDivU,
+              pen: penHalfWidthU,
+              pixel,
+              slot: float(slot),
+            })
+          : null;
+      const reveals = [revealOf(first, 0), revealOf(second, 1)];
       const hasSecond = select(conn1.x.greaterThanEqual(0), 1, 0);
 
       // The reference registers each arc's pie sector as an occluder as it
       // draws, so the family drawn first hides the second wherever they
       // overlap — the hard terminations where two blobs meet. Within a family
       // the sectors nest, so nothing self-occludes.
-      const outsideFirst = select(first.d.greaterThan(first.rMax), 1, 0);
+      // While the first is still on its way, the second shows through.
+      const beyondFirst = select(first.d.greaterThan(first.rMax), 1, 0);
+      const outsideFirst = motion
+        ? beyondFirst.max(reveals[0].shown.oneMinus())
+        : beyondFirst;
       const meta = attribute('instanceMeta', 'vec2');
       const delay = meta.y;
-      const firstGrown = growthMask(
+      const grownOf = (family, reveal, depth) =>
+        reveal ? reveal.shown : growthMask(family, growthU, delay, depth);
+      const firstGrown = grownOf(
         first,
-        growthU,
-        delay,
+        reveals[0],
         select(conn0.x.equal(8), meta.x, revealDepth(first))
       );
-      const secondGrown = growthMask(second, growthU, delay);
+      const secondGrown = grownOf(second, reveals[1], revealDepth(second));
+      const tipInk = (reveal) => reveal?.ink ?? float(0);
       const returnFootprint = triangleDistance(q, size, conn0.y);
       const returnInk = select(
         returnFootprint.lessThanEqual(returnFootprint.fwidth().mul(0.5)),
@@ -114,12 +166,19 @@ export default function buildBlobColorNode({
           first.aaField,
           first.dBand.add(penWave.mul(penHalfWidthU)),
           penWidth
-        ).mul(firstGrown),
+        )
+          .max(tipInk(reveals[0]).mul(beyondFirst.oneMinus()))
+          .mul(firstGrown),
         strokeMask(
           second.aaField,
           second.dBand.add(penWave.mul(penHalfWidthU)),
           penWidth
         )
+          .max(
+            tipInk(reveals[1]).mul(
+              select(second.d.greaterThan(second.rMax), 0, 1)
+            )
+          )
           .mul(outsideFirst)
           .mul(hasSecond)
           .mul(secondGrown)
@@ -152,35 +211,19 @@ export default function buildBlobColorNode({
       // row built per cell by laneTexture.js. With no palette selected that
       // table is a single texel of the flat "tile background" colour, so there
       // is no branch here either way.
-      const usesSecond = outsideFirst.mul(hasSecond);
+      const usesSecond = select(outsideFirst.greaterThan(0.5), 1, 0).mul(
+        hasSecond
+      );
       const laneSlot = usesSecond
         .mul(maxLanesU)
         .add(mix(first.lane, second.lane, usesSecond));
       const slotCoord = ivec2(int(laneSlot), int(instanceIndex));
-      const flatFill = textureLoad(laneTextures.colors, slotCoord).rgb;
-
-      // Spectrum: the lane's distance along its whole channel picks a position
-      // in the palette, offset per channel, wrapping last stop into first.
-      const piece = textureLoad(laneTextures.along, slotCoord);
       const u = mix(first.along, second.along, usesSecond);
-      const position = piece.w
-        .add(piece.x.add(piece.y.mul(u)).mul(piece.z).mul(stopCountU))
-        .add(spectrumPhaseU);
-      const wrapped = position.sub(
-        position.div(stopCountU).floor().mul(stopCountU)
+      const fill = laneFill(
+        { laneTextures, spectrumBlendU, spectrumPhaseU, spectrumU, stopCountU },
+        slotCoord,
+        u
       );
-      const index = wrapped.floor();
-      const next = select(
-        index.add(1).greaterThanEqual(stopCountU),
-        0,
-        index.add(1)
-      );
-      const spectrum = mix(
-        textureLoad(laneTextures.stops, ivec2(int(index), int(0))).rgb,
-        textureLoad(laneTextures.stops, ivec2(int(next), int(0))).rgb,
-        wrapped.sub(index).mul(spectrumBlendU)
-      );
-      const fill = mix(flatFill, spectrum, spectrumU);
 
       // The debug hatch is specified in absolute units on the reference's own
       // canvas, so rescale this pixel's turtle-space position onto it.

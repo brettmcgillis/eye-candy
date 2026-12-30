@@ -166,6 +166,16 @@ export function enforceJointLimits(ragdoll, dt) {
   });
 }
 
+// Attaching a hilt or removing a loose sword can wake a sleeping joint chain.
+export function pinPose(ragdoll, rapier, pinned) {
+  if (!!ragdoll.pinned === pinned) return;
+  ragdoll.pinned = pinned;
+  const type = pinned
+    ? rapier.RigidBodyType.KinematicPositionBased
+    : rapier.RigidBodyType.Dynamic;
+  Object.values(ragdoll.bodies).forEach((body) => body.setBodyType(type, true));
+}
+
 export function placeRagdoll(ragdoll, transforms) {
   Object.entries(ragdoll.bodies).forEach(([id, body]) => {
     const t = transforms[id];

@@ -58,6 +58,7 @@
 - [DrippingSkull](src/components/scenes/WebGPU/DrippingSkull/todo.md)
 - [Ear Candy](src/components/scenes/WebGPU/EarCandy/todo.md)
 - [EndlessErosion](src/components/scenes/WebGPU/EndlessErosion/todo.md)
+- [Evolution](src/components/scenes/WebGPU/Evolution/todo.md)
 - [Explorer](src/components/scenes/WebGPU/Explorer/todo.md)
 - [Fauna](src/components/scenes/WebGPU/Fauna/todo.md)
 - [FightingFish](src/components/scenes/WebGPU/FightingFish/todo.md)

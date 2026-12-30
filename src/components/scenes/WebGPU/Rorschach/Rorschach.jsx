@@ -4,6 +4,8 @@ import { useThree } from '@react-three/fiber';
 
 import * as THREE from 'three/webgpu';
 
+import AudioToggleOverlay from '@app/scaffold/overlay/components/AudioToggleOverlay';
+import useLoopedSceneAudio from '@hooks/useLoopedSceneAudio';
 import { CameraRig } from '@modules/cameraRig';
 
 import ButtonOverlay from './components/ButtonOverlay';
@@ -22,6 +24,7 @@ import useSceneControls from './hooks/useSceneControls';
 function Rorschach() {
   const config = useSceneControls();
   const { scene } = useThree();
+  useLoopedSceneAudio('rorschach.mp3');
 
   // Grouped so Test's memo doesn't see a dozen separate ink props change; the
   // object is only rebuilt when one of them actually does.
@@ -176,11 +179,13 @@ function Rorschach() {
         bloomStrength={config.bloomStrength}
         bloomRadius={config.bloomRadius}
       />
-      {config.showOverlay && (
+      {config.showOverlay ? (
         <ButtonOverlay
           onRegenerate={config.regenerate}
           onReseed={config.reseed}
         />
+      ) : (
+        <AudioToggleOverlay />
       )}
     </>
   );

@@ -3,6 +3,18 @@ import { folder } from 'leva';
 export default function getEnvironmentControls(p) {
   return folder(
     {
+      mood: {
+        label: 'Atmosphere',
+        options: {
+          Original: 'original',
+          Afterglow: 'sun',
+          'Pale Mist': 'mist',
+          'Witching Hour': 'night',
+        },
+        value: p.mood,
+      },
+      tree: { label: 'Oak', value: p.tree },
+      ivy: { label: 'Ivy', value: p.ivy },
       skyColor: { label: 'Sky', value: p.skyColor ?? '#a9b8b0' },
       fogNear: {
         label: 'Fog Near',

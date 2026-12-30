@@ -15,7 +15,8 @@ const scale = new Vector3();
 // Every sword stuck in the knight, placed at load or stabbed in since. A
 // record lives in its host body's frame, so it rides the ragdoll for free.
 export default class Impalements {
-  constructor(world, RAPIER, ragdoll, blades) {
+  constructor(world, RAPIER, ragdoll, blades, resize) {
+    this.resize = resize;
     this.world = world;
     this.RAPIER = RAPIER;
     this.ragdoll = ragdoll;
@@ -55,7 +56,7 @@ export default class Impalements {
 
   remove(record) {
     if (record.collider && this.world.getCollider(record.collider.handle))
-      this.world.removeCollider(record.collider, true);
+      this.world.removeCollider(record.collider, false);
     this.records.splice(this.records.indexOf(record), 1);
   }
 
@@ -69,6 +70,7 @@ export default class Impalements {
       local.elements[14] -= origin.z;
       this.add({ gap, local, segment: host, variant });
     });
+    this.resize(this.records);
   }
 
   stab({ segment, variant, world, gap, now, distance }) {
@@ -81,10 +83,12 @@ export default class Impalements {
       thrust: { distance, start: now },
       variant,
     });
+    this.resize(this.records);
   }
 
   clearStabs() {
     this.records.filter((r) => r.stabbed).forEach((r) => this.remove(r));
+    this.resize(this.records);
   }
 
   setColliders(enabled) {

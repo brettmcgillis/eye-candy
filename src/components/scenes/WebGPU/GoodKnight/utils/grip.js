@@ -7,7 +7,7 @@ const DEG = Math.PI / 180;
 
 const at = (bones, key) => bones[key].getWorldPosition(new Vector3());
 
-function handFrame(bones, s) {
+export function handFrame(bones, s) {
   const index = at(bones, `f_index01${s}`);
   const pinky = at(bones, `f_pinky01${s}`);
   const across = index.clone().sub(pinky).normalize();
@@ -54,8 +54,11 @@ export function curlFist(bones, s, amount = 1) {
 
 // World frame of a sword held in the fist at rest: blade out past the index
 // finger, edges along the (uncurled) finger direction, guard just above it.
-export function gripMatrix(bones, s, { palmOffset, guardOffset }) {
-  const { across, fingers, knuckles, palm } = handFrame(bones, s);
+export function gripMatrix(frame, { palmOffset, guardOffset, reverse }) {
+  const { fingers, palm } = frame;
+  const across = frame.across.clone();
+  const knuckles = frame.knuckles.clone();
+  if (reverse) across.negate();
   const edge = fingers
     .clone()
     .sub(across.clone().multiplyScalar(fingers.dot(across)))

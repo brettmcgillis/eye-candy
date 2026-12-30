@@ -6,7 +6,7 @@ import {
   useKnightModel,
 } from '@elements/MedievalKnightArmorLowPolyRigged/MedievalKnightArmorLowPolyRigged';
 
-import { curlFist } from '../utils/grip';
+import { curlFist, handFrame } from '../utils/grip';
 import { describeRagdoll } from '../utils/skeleton';
 import { restTorsoTargets } from '../utils/swordPlacement';
 
@@ -26,6 +26,13 @@ export default function useKnightRig() {
     const torsoTargets = restTorsoTargets(meshes);
     curlFist(bones, 'R');
     const rig = describeRagdoll(bones);
-    return { beltSword, bones, rig, scene, torsoTargets };
+    return {
+      beltSword,
+      bones,
+      rig,
+      scene,
+      torsoTargets,
+      grip: handFrame(bones, 'R'),
+    };
   }, [model]);
 }

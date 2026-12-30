@@ -17,8 +17,6 @@ import flattenSamples, {
 } from './samples';
 import buildStrands from './strands';
 
-const FRONT_SHARE = 0.6;
-
 export function tubeRadii({
   blobPathsPerUnit,
   junction,
@@ -34,35 +32,6 @@ export function tubeRadii({
       : tubeThickness;
   const lane = (strands === 'both' ? half - wire : half) * thickness;
   return { lane, wire };
-}
-
-function growthTimes(samples, runs, delays, cellOfSample) {
-  const grow = new Float32Array(samples.total);
-  const origins = runs.map((run) => {
-    let best = run.head;
-    for (let i = run.head; i <= run.tail; i += 1) {
-      if (delays[cellOfSample(i)] < delays[cellOfSample(best)]) best = i;
-    }
-    return best;
-  });
-  const reach = (run, i, origin) => {
-    const d = Math.abs(samples.s[i] - samples.s[origin]);
-    return run.loop ? Math.min(d, run.length - d) : d;
-  };
-  let farthest = 1e-6;
-  runs.forEach((run, c) => {
-    for (let i = run.head; i <= run.tail; i += 1) {
-      farthest = Math.max(farthest, reach(run, i, origins[c]));
-    }
-  });
-  runs.forEach((run, c) => {
-    const start = delays[cellOfSample(origins[c])] * FRONT_SHARE;
-    for (let i = run.head; i <= run.tail; i += 1) {
-      grow[i] =
-        start + (1 - FRONT_SHARE) * (reach(run, i, origins[c]) / farthest);
-    }
-  });
-  return grow;
 }
 
 // A stroke takes the mean height of the lanes either side of it (those of
@@ -278,14 +247,9 @@ export default function buildTubes(field, config) {
   apply(strokes.lift);
   const crossings = lanes.crossings + strokes.crossings;
 
-  const cellOfSample = (i) => {
-    const p = samples.pieceOf[i];
-    return p >= 0 ? pieces[p].cell : samples.runs[samples.chainOf[i]].bead.cell;
-  };
   const live = samples.runs.filter(
     (run) => !run.dropped && run.tail >= run.head
   );
-  const grow = growthTimes(samples, live, field.delays, cellOfSample);
 
   const chains = live.map((run) => {
     const n = run.tail - run.head + 1;
@@ -294,7 +258,6 @@ export default function buildTubes(field, config) {
     const cell = new Int32Array(n);
     const slot = new Int8Array(n);
     const lane = new Int16Array(n);
-    const growAt = new Float32Array(n);
     const radius = new Float32Array(n);
     const contact = new Uint8Array(n);
     for (let k = 0; k < n; k += 1) {
@@ -305,7 +268,6 @@ export default function buildTubes(field, config) {
       cell[k] = piece.cell;
       slot[k] = piece.slot;
       lane[k] = piece.index;
-      growAt[k] = grow[i];
       radius[k] = samples.radius[i];
       contact[k] = zone[i];
     }
@@ -314,7 +276,6 @@ export default function buildTubes(field, config) {
     return {
       cell,
       ends: run.ends,
-      grow: growAt,
       trimmedEnds: [
         run.head !== run.start,
         run.tail !== run.start + run.count - 1,

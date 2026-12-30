@@ -8,7 +8,6 @@ import { WORLD_SCALE, getAnchor, toWorld } from '../../utils/story/shots';
 import { isOutdoor } from '../../utils/story/steps';
 
 const DUMPSTER = [3.5, -26.8];
-const LED_SIZE = 0.05;
 
 const facing = ([x, , z], [tx, tz]) => Math.atan2(tx - x, tz - z);
 
@@ -32,7 +31,6 @@ const Bird = memo(function Bird({ anchor, perch, phase }) {
   return (
     <FakeBird
       camRot={camRot}
-      ledSize={LED_SIZE}
       phase={phase}
       position={place}
       rotation={[0, yaw, 0]}

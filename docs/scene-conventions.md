@@ -527,6 +527,49 @@ alongside any other kickoff questions, not after the scene is built.
   Design the kernel so the scene's controls, the CLIs and the bench all read one
   `renderOptions.mjs` (render-workbench § 1).
 
+## 18. Iterate on visuals with headless renders, not the browser
+
+When you need to see what a scene looks like (tuning a look, matching a
+reference, checking that a new feature actually appears, judging motion),
+render **stills and clips through a headless renderer** and read those. Don't
+take over the user's browser or debug visually in it.
+
+- **Stills** for composition, colour, materials and placement. **Clips** for
+  anything that moves: sims, particles, animation, camera moves. A still of a
+  sim proves nothing about its motion, and a warm-up (step the clock before
+  capturing) is part of the shot.
+- Headless frames settle the look, not the frame rate. Measure performance
+  separately (`docs/scene-performance-checklist.md`), and the user still has
+  the final say on taste in the live scene.
+
+Use the first of these that applies:
+
+1. **The scene already has CLIs** (`scripts/<slug>-generate.mjs` / `-video.mjs`,
+   `docs/render-workbench.md`): use them.
+2. **A shared harness can mount the scene:** use it.
+3. **No site-wide harness exists, but another scene has one:** you may refactor
+   it into a reusable harness for the whole site, then use that. Prefer this
+   over writing a second one-off; every later agent gets the benefit.
+4. **Otherwise** you may build one for the scene, written so that the
+   scene-specific part (entry, stubs, shots) is separable from the generic part.
+
+The shared pieces to build on, never to copy:
+
+- `scripts/lib/headlessWebgpu.mjs` — Dawn WebGPU renderer in Node, capture
+  clock and frame advance.
+- `scripts/lib/r3fHeadless.mjs` with `createStageRoot`
+  (`@modules/renderStage`) — mount an R3F stage, with texture and GLTF loading.
+- `scripts/lib/loadModules.mjs` — load app modules through Vite.
+- `scripts/lib/frameSink.mjs` — encode frames to clips.
+- `scripts/lib/pageFilm.mjs` — a disposable headless Chrome filming a page of
+  the user's running dev server, for what Node can't mount. Pass
+  `software: true`: repeated hardware-GPU captures have kernel-panicked the
+  development Mac. If a shot needs the real GPU, ask first.
+
+A reusable harness is committed under `scripts/` and recorded here, not left as
+an untracked dotfile in the repo root. Rendered output goes to a scratch
+directory, not into the repo.
+
 ---
 
 ## Scaffold & process (do not violate)

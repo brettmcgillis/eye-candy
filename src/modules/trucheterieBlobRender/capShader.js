@@ -18,6 +18,7 @@ import {
 } from 'three/tsl';
 
 import { sectorMask, strokeMask } from './blobArcs';
+import { laneReveal } from './flow';
 import { growthMask } from './growth';
 import { triangleCorner, triangleDistance, triangleUp } from './triangleArcs';
 
@@ -99,11 +100,22 @@ export default function capColor(q, u, delay) {
     laneTextures: tex,
     pathDivU: pitch,
     growthU,
+    motion = null,
     penHalfWidthU,
     showStrokesU,
     strokeColorU,
   } = u;
   const index = int(instanceIndex);
+  const grown = (family, row, slot) =>
+    motion
+      ? laneReveal(motion, family, {
+          cell: row,
+          pathDivU: pitch,
+          pen: penHalfWidthU,
+          pixel: q.x.fwidth().max(0.0001),
+          slot: float(slot),
+        }).shown
+      : growthMask(family, growthU, delay);
   const a = textureLoad(tex.caps, ivec2(0, index));
   const b = textureLoad(tex.caps, ivec2(1, index));
   const axes = textureLoad(tex.caps, ivec2(2, index));
@@ -150,15 +162,15 @@ export default function capColor(q, u, delay) {
   const outsideTop = select(top.d.greaterThan(top.rMax), 1, 0);
   const outsideMiddle = select(middle.d.greaterThan(middle.rMax), 1, 0);
   const topInk = strokeMask(top.aaField, top.dBand, penHalfWidthU).mul(
-    growthMask(top, growthU, delay)
+    grown(top, b.x, 0)
   );
   const midInk = strokeMask(middle.aaField, middle.dBand, penHalfWidthU)
     .mul(outsideTop)
-    .mul(growthMask(middle, growthU, delay));
+    .mul(grown(middle, b.x, 1));
   const bottomInk = strokeMask(bottom.aaField, bottom.dBand, penHalfWidthU)
     .mul(outsideTop)
     .mul(outsideMiddle)
-    .mul(growthMask(bottom, growthU, delay));
+    .mul(grown(bottom, b.y, 0));
   const hostInk = topInk.max(midInk).max(bottomInk);
   const hostColor = mix(
     laneColor(top, b.x, 0, u),
@@ -170,10 +182,10 @@ export default function capColor(q, u, delay) {
     outsideTop
   );
   const returnInk = strokeMask(d, dBand, penHalfWidthU).mul(
-    growthMask(returns, growthU, delay)
+    grown(returns, index, 0)
   );
   const outerInk = strokeMask(d, d.sub(rMax).abs(), penHalfWidthU).mul(
-    growthMask({ ...returns, lane: count.sub(1) }, growthU, delay)
+    grown({ ...returns, lane: count.sub(1) }, index, 0)
   );
   const outside = select(outward.greaterThanEqual(0), 1, 0);
   // See capShapes in @modules/trucheterieBlob.
@@ -185,18 +197,12 @@ export default function capColor(q, u, delay) {
     .mul(showStrokesU);
   const fill = mix(hostColor, laneColor(returns, index, 0, u), outside);
   const hostGrown = mix(
-    growthMask(top, growthU, delay),
-    mix(
-      growthMask(middle, growthU, delay),
-      growthMask(bottom, growthU, delay),
-      outsideMiddle
-    ),
+    grown(top, b.x, 0),
+    mix(grown(middle, b.x, 1), grown(bottom, b.y, 0), outsideMiddle),
     outsideTop
   );
   const alpha = sectorMask(d, rMax)
-    .mul(
-      mix(hostGrown.mul(inHost), growthMask(returns, growthU, delay), outside)
-    )
+    .mul(mix(hostGrown.mul(inHost), grown(returns, index, 0), outside))
     .max(rim.mul(showStrokesU));
   return vec4(mix(fill, strokeColorU, ink), alpha.mul(drawn));
 }

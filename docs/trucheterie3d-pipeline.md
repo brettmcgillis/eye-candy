@@ -20,14 +20,14 @@ below; see `docs/trucheterie-designs.md`.
 @modules/trucheterieBlob        the 2D generator: field, lane radii, families, lane channels
 @modules/trucheterie3d          three-free: tube solve, heights, crossings, verify,
                                 mesh sweep + profiles, membrane strips, schema,
-                                roller, framing, growth, inflate clock
+                                roller, framing, snake + inflate clocks, heads
 @modules/trucheterie3dRender    createTubeRig: wraps the mesh, lane colours,
                                 material, studio PMREM, floor; camera + lighting;
                                 createMembraneSolver (GPU inflation)
         │                               │
   WebGPU/Trucheterie3D scene      scripts/lib/trucheterie3dRender.mjs
   (Leva generated from schema,      ├─ trucheterie3d-generate.mjs   stills per view
-   tube solve + sweep in a worker)  ├─ trucheterie3d-video.mjs      growth / flow / turntable
+   tube solve + sweep in a worker)  ├─ trucheterie3d-video.mjs      snake / drift / growth / flow / turntable
                                     └─ trucheterie3d-check.mjs
             src/dev/server/trucheterie3d → src/dev/tools/trucheterie3d (Trucheterie3DCLI)
 ```
@@ -35,7 +35,7 @@ below; see `docs/trucheterie-designs.md`.
 | Piece                          | Rule                                                                                                                                                                                                                                                                      |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@modules/trucheterie3d`       | **Three-free.** May import only `@modules/trucheterieBlob`, plus the three-free option factories used by its schema (`optionSchema`, `painted`). The check enforces it. The mesh lives here (plain typed arrays) so a worker can build it and an STL export can reuse it. |
-| `@modules/trucheterie3dRender` | The only home of the look. `createTubeRig()`: `setTubes({ config, field, tubes, mesh? })`, `apply`, `setGrowth`, `setPalettePhase`, `updateEnvironment`, `setShadows`.                                                                                                    |
+| `@modules/trucheterie3dRender` | The only home of the look. `createTubeRig()`: `setTubes({ config, field, tubes, mesh? })`, `apply`, `setMotion`, `setPalettePhase`, `updateEnvironment`, `setShadows`.                                                                                                    |
 | `renderOptions.mjs`            | The 2D field/palette specs re-foldered, plus form, stage, motion, lighting and render keys. Facets: `structure`, `palette`, `form`, `atmosphere`.                                                                                                                         |
 | Keys                           | `TUBE_KEYS` change the solve, `MESH_KEYS` the sweep, `MEMBRANE_KEYS` only move the membrane's simulation; anything else only re-dresses (colours repaint, transform moves). Scene keys match the 2D scene's, so a seed carries over.                                      |
 
@@ -223,10 +223,7 @@ seams. A membrane is always Cap and flat; Weave and Terrace do not apply.
   `laneColorAt`, with Weave's joins), so a seed wears its 2D palette; wires
   take the stroke colour. The channel solve is cached per field, so a
   drifting palette only re-picks colours.
-- Growth: each vertex carries the moment its centreline sample appears
-  (a front from the field's centre, along each chain); the material
-  collapses unreached vertices onto the centreline, so tips taper. Shadows
-  follow it.
+- Snake reveal: see "Motion" below.
 - Physical material (clearcoat plastic by default) over a baked studio
   PMREM; a key light casts shadows onto a floor `floorGap` below the lowest
   tube; a hemisphere fill keeps the underside readable for the `under` view.
@@ -235,9 +232,39 @@ seams. A membrane is always Cap and flat; Weave and Terrace do not apply.
 
 The tube solve and the mesh sweep run in a worker
 (`utils/tubes.worker.js`), latest request wins; the main thread only wraps
-the arrays and paints colours. `motionMode`: `grow` loops the extrusion,
-`flow` drifts the palette (repaint rate backs off so it takes at most a
+the arrays and paints colours. `motionMode`: `grow` snakes the
+design in and back out, `drift` snakes it in and glides 45° to an empty field
+where the next seed starts, `flow` drifts the palette (repaint rate backs off so it takes at most a
 quarter of the frame; Spectrum is the costly mode).
+
+## Motion
+
+Both Trucheterie scenes and both video CLIs play one plan on one clock, so a
+clip and the browser show the same moment.
+
+- **Plan** (`trucheterieBlob/flow.js`, `planLaneFlow`): fronts run along the
+  finished artwork's own lanes and on through the lane links
+  (`laneChannels.js`). Nothing outside the artwork is ever drawn, so a lane only
+  ever has its own colour. A stroke's lanes travel as one bundle with a round
+  end. The biggest strokes start first and lone rings come last. The exit is a
+  second flood, run as tails.
+- **Seams**: a lane that finishes under another stroke has no link and would
+  show cut square. It is paired with the lane covering that end, and fronts pass
+  between the two (on the way out, only from the cover to what is beneath it).
+- **Clock** (`trucheterieBlob/motion.js`): `motionStateAt` (2D) and
+  `snakeStateAt` (3D) turn seconds into `{ grow, exit, glide }`.
+- **2D look** (`trucheterieBlobRender/flow.js`): the shader reads the plan from a
+  texture and rounds each lane's tip.
+- **3D look** (`trucheterie3d/flow.js`, `trucheterie3dRender/reveal.js`): the
+  plan's times are laid along the tubes per vertex. Rings the front has not
+  reached wait, closed up, at its tip, which makes the dome. The moving tubes are
+  a mesh of their own with closer rings, swept when a field first moves.
+- **No lane flow**: membranes only glide, and triangle grids keep the older ring
+  growth, because their covering strokes sit in other cells. Snake and drift
+  clips therefore pin tubes and square grids unless `--lanesAs` or
+  `--blobGridShape` is typed.
+- `trucheterie:check` fails if lanes are cut where they join, if a lane end shows
+  without its cover, or if anything is still moving when the clip ends.
 
 ## Not yet
 

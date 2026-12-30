@@ -38,7 +38,9 @@ export function restTorsoTargets(meshes) {
       const geometry = new BufferGeometry();
       geometry.setAttribute('position', new BufferAttribute(positions, 3));
       if (mesh.geometry.index) geometry.setIndex(mesh.geometry.index.clone());
-      return new Mesh(geometry, material);
+      const target = new Mesh(geometry, material);
+      target.name = mesh.material.name;
+      return target;
     });
 }
 

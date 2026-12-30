@@ -9,6 +9,7 @@ import ParticleSmokeLayer from './components/ParticleSmokeLayer';
 import PhysicsScene from './components/PhysicsScene';
 import SceneEnvironment from './components/SceneEnvironment';
 import TrashBlasterOverlay from './components/TrashBlasterOverlay';
+import useGameSetup from './hooks/useGameSetup';
 import useSceneControls from './hooks/useSceneControls';
 
 export default function DumpsterFire() {
@@ -16,6 +17,8 @@ export default function DumpsterFire() {
 
   const { playCollision } = useCollisionAudio();
   const {
+    mode,
+    round,
     fireAndSmokeInstances,
     particleSmokeSplines,
     particleSmokeConfigs,
@@ -24,6 +27,7 @@ export default function DumpsterFire() {
     igniteOnHit,
     igniteFire,
     showOverlay,
+    overlayMode,
     physicsDebug,
     camera,
     cameraApiRef,
@@ -42,7 +46,7 @@ export default function DumpsterFire() {
     trashShotConfig,
     setFireAndSmokePoints,
     setParticleSmokePoints,
-  } = useSceneControls();
+  } = useGameSetup(useSceneControls());
 
   return (
     <>
@@ -51,6 +55,7 @@ export default function DumpsterFire() {
         cameraApiRef={cameraApiRef}
         sceneEnvironment={sceneEnvironment}
         sidewalkGroundConfig={sidewalkGroundConfig}
+        n64Look={overlayMode === 'Games 64'}
       />
       <CameraLaunchKick
         enabled={trashShotConfig.launchKickEnabled !== false}
@@ -66,6 +71,8 @@ export default function DumpsterFire() {
         visible={showCursorAttractor}
       />
       <PhysicsScene
+        key={round ?? 0}
+        mode={mode}
         brickWallConfig={brickWallConfig}
         dumpsterConfig={dumpsterConfig}
         generation={generation}
@@ -96,7 +103,7 @@ export default function DumpsterFire() {
         fireAudioConfig={fireAudioConfig}
         igniteOnHit={igniteOnHit}
       />
-      {showOverlay && <TrashBlasterOverlay />}
+      {showOverlay && <TrashBlasterOverlay overlayMode={overlayMode} />}
     </>
   );
 }

@@ -42,13 +42,30 @@ function stumpGeometry(radius, height) {
   return geometry;
 }
 
-function stumpMaterial(barkColor, woodColor) {
+function stumpMaterial(barkColor, woodColor, weathered) {
   const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
   const p = positionLocal;
   const radial = p.xz.length();
   const angle = p.z.atan(p.x);
   const grain = mx_noise_float(vec3(angle.mul(6), p.y.mul(18), 0.5));
-  const bark = color(barkColor).mul(grain.mul(0.35).add(0.75));
+  let bark = color(barkColor).mul(grain.mul(0.35).add(0.75));
+  if (weathered) {
+    const grainPath = angle.mul(13).add(mx_noise_float(p.mul(4)).mul(0.6));
+    const grooves = mx_noise_float(vec3(grainPath, p.y.mul(1.8), 0.2));
+    const cracks = mx_noise_float(vec3(grainPath.mul(4), p.y.mul(6), 0.1));
+    const moss = mx_noise_float(p.mul(9)).sub(p.y.mul(0.55));
+    const fiber = grooves.add(cracks.mul(0.4));
+    bark = mix(
+      color(barkColor).mul(0.24),
+      color(barkColor).mul(2.6),
+      smoothstep(-0.28, 0.5, fiber)
+    );
+    bark = mix(
+      bark,
+      color('#61621f').mul(cracks.add(0.84)),
+      smoothstep(0.04, 0.31, moss)
+    );
+  }
   const warp = mx_noise_float(vec3(p.x.mul(4), p.z.mul(4), 1.5)).mul(0.03);
   const rings = radial.add(warp).mul(55).fract();
   const ring = smoothstep(0.35, 0.5, rings).mul(smoothstep(0.65, 0.5, rings));
@@ -60,7 +77,7 @@ function stumpMaterial(barkColor, woodColor) {
   return material;
 }
 
-function Stump({ barkColor, height, position, radius, woodColor }) {
+function Stump({ barkColor, height, position, radius, woodColor, weathered }) {
   const [x, y, z] = position;
   useStaticCollider(
     (RAPIER) =>
@@ -77,8 +94,8 @@ function Stump({ barkColor, height, position, radius, woodColor }) {
     [height, radius]
   );
   const material = useMemo(
-    () => stumpMaterial(barkColor, woodColor),
-    [barkColor, woodColor]
+    () => stumpMaterial(barkColor, woodColor, weathered),
+    [barkColor, woodColor, weathered]
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);

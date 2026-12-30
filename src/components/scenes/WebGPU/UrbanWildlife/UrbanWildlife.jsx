@@ -15,6 +15,9 @@ import { ALLEY_KEYS, RAIN_KEYS } from './components/getAlleyControls';
 import useRainSetup from './hooks/useRainSetup';
 import useSceneControls from './hooks/useSceneControls';
 import useStablePick from './hooks/useStablePick';
+import useStoryCast from './hooks/useStoryCast';
+import { createSplashes } from './utils/alley/splashes';
+import createStory from './utils/story';
 
 // The sodium-vapor lamp inside the streetlight head, with a subtle flicker.
 const LampLight = React.memo(function LampLight({
@@ -56,6 +59,9 @@ export default function UrbanWildlife() {
   const rain = useStablePick(config, RAIN_KEYS);
 
   const { rainBounds, rainLights } = useRainSetup(config, alley);
+  const splashes = useMemo(createSplashes, []);
+  const story = useMemo(createStory, []);
+  const { cast, fade } = useStoryCast(alley.story, config, story);
 
   const gunTransform = useMemo(
     () => ({
@@ -123,14 +129,15 @@ export default function UrbanWildlife() {
     () =>
       [1, 2, 3].map((i) => ({
         key: i,
-        pose: config[`r${i}Pose`],
-        position: [config[`r${i}X`], 0, config[`r${i}Z`]],
-        rotationY: config[`r${i}RotY`],
-        scale: config[`r${i}Scale`],
-        weapon: config[`r${i}Weapon`],
-        weaponHand: config[`r${i}WeaponHand`],
+        pose: cast[`r${i}Pose`],
+        position: [cast[`r${i}X`], 0, cast[`r${i}Z`]],
+        rotationY: cast[`r${i}RotY`],
+        scale: cast[`r${i}Scale`],
+        weapon: cast[`r${i}Weapon`],
+        weaponHand: cast[`r${i}WeaponHand`],
+        reach: cast[`r${i}Reach`],
       })),
-    [config]
+    [cast]
   );
 
   return (
@@ -175,6 +182,8 @@ export default function UrbanWildlife() {
         rippleSpeed={config.rippleSpeed}
         roughDry={config.roughDry}
         roughWet={config.roughWet}
+        size={alley.alleyEnabled ? 80 : 44}
+        splashes={alley.alleyEnabled ? splashes : null}
       />
 
       <Streetlight
@@ -187,7 +196,9 @@ export default function UrbanWildlife() {
 
       {config.showTrash && <TrashScene cans={trashCans} />}
 
-      {alley.alleyEnabled && <Alley c={alley} />}
+      {alley.alleyEnabled && (
+        <Alley c={alley} splashes={splashes} story={story} />
+      )}
       {rain.rainEnabled && (
         <Rain
           count={rain.rainCount}
@@ -209,9 +220,12 @@ export default function UrbanWildlife() {
         >
           <PosedRaccoon
             pose={r.pose}
-            animate={config.animatePoses}
+            animate={cast.animatePoses}
             weapon={r.weapon}
             weaponHand={r.weaponHand}
+            reach={r.reach}
+            fade={fade}
+            phase={r.key * 1.7}
             gunTransform={gunTransform}
             knifeTransform={knifeTransform}
           />

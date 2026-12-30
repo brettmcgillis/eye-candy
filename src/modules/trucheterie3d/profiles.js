@@ -41,6 +41,40 @@ function ribbon(segments, height) {
   });
 }
 
+// Sculpted architectural bevel (typo.toys/gadget aesthetic): flat top face,
+// crisp 45-degree chamfered shoulders catching specular rim light, vertical
+// milled walls, and a flat base. Every vertex stays strictly inside the unit
+// circle (a^2 + b^2 <= 1) so the kernel's clearance guarantee holds.
+function monolith() {
+  const s = Math.SQRT1_2;
+  const topA = 0.64;
+  const topB = 0.76;
+  const wallA = 0.94;
+  const shoulderB = 0.34;
+  const baseB = -0.34;
+  const botB = -0.76;
+  return [
+    // Right vertical wall -> right upper chamfer -> flat top -> left upper chamfer
+    { a: wallA, b: baseB, na: 1, nb: 0 },
+    { a: wallA, b: shoulderB, na: 1, nb: 0 },
+    { a: wallA, b: shoulderB, na: s, nb: s },
+    { a: topA, b: topB, na: s, nb: s },
+    { a: topA, b: topB, na: 0, nb: 1 },
+    { a: -topA, b: topB, na: 0, nb: 1 },
+    { a: -topA, b: topB, na: -s, nb: s },
+    { a: -wallA, b: shoulderB, na: -s, nb: s },
+    // Left vertical wall -> left lower chamfer -> flat bottom -> right lower chamfer
+    { a: -wallA, b: shoulderB, na: -1, nb: 0 },
+    { a: -wallA, b: baseB, na: -1, nb: 0 },
+    { a: -wallA, b: baseB, na: -s, nb: -s },
+    { a: -topA, b: botB, na: -s, nb: -s },
+    { a: -topA, b: botB, na: 0, nb: -1 },
+    { a: topA, b: botB, na: 0, nb: -1 },
+    { a: topA, b: botB, na: s, nb: -s },
+    { a: wallA, b: baseB, na: s, nb: -s },
+  ];
+}
+
 export default function profileRing({
   ribbonHeight,
   tubeProfile,
@@ -49,5 +83,6 @@ export default function profileRing({
   const segments = Math.max(4, Math.round(tubeSegments));
   if (tubeProfile === 'half') return half(segments);
   if (tubeProfile === 'ribbon') return ribbon(segments, ribbonHeight);
+  if (tubeProfile === 'monolith') return monolith();
   return round(segments);
 }

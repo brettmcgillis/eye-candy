@@ -11,13 +11,20 @@ import PRESETS, {
 } from '../presets/presets';
 import CAMERA from '../utils/camera';
 import RACOON_CLIPS from '../utils/raccoonClips';
+import { REACH_OPTIONS } from '../utils/raccoonReaches';
 
 const SCENE_LABEL = 'Urban Wildlife';
 const CAMERA_FOLDER_PATH = `${SCENE_LABEL}.Camera`;
 
 const C = { collapsed: true };
 const HAND_OPTIONS = { Right: 'right', Left: 'left' };
-const WEAPON_OPTIONS = { None: 'none', Gun: 'gun', Knife: 'knife' };
+const WEAPON_OPTIONS = {
+  None: 'none',
+  Gun: 'gun',
+  'Gun (on ground)': 'gunGround',
+  Knife: 'knife',
+  'Vanier Shank Tape': 'cassette',
+};
 
 function getPresetControls({ presetSnapshot }) {
   return { ...presetSnapshot };
@@ -59,6 +66,11 @@ function raccoonFolder(p, idx) {
         value: p[k('WeaponHand')],
         options: HAND_OPTIONS,
         label: 'Weapon Hand',
+      },
+      [k('Reach')]: {
+        value: p[k('Reach')],
+        options: REACH_OPTIONS,
+        label: 'Arm Pose',
       },
     },
     C

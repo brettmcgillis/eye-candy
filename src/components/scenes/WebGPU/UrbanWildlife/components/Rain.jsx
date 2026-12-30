@@ -103,7 +103,8 @@ function Rain({
     const along = positionGeometry.y;
     const fade = smoothstep(0, 0.4, along).mul(smoothstep(1, 0.6, along));
     const ground = clamp(center.y.mul(2), 0, 1);
-    m.colorNode = lit.mul(u.opacity).mul(fade).mul(ground);
+    const near = smoothstep(0.4, 1.4, length(toCam));
+    m.colorNode = lit.mul(u.opacity).mul(fade).mul(ground).mul(near);
     return m;
   }, [u]);
 

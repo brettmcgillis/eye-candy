@@ -1,42 +1,35 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { folder, useControls } from 'leva';
 
 import usePresetsFolder from '@hooks/usePresetsFolder';
-import { useSceneCameraControls } from '@modules/cameraRig';
+import {
+  getCameraControlsKey,
+  useSceneCameraControls,
+} from '@modules/cameraRig';
+import {
+  getLightingControlsKey,
+  useSceneLightingControls,
+} from '@modules/lightingRig';
+import { useMediaRecorder } from '@modules/mediaRecorder';
 
 import PRESETS, {
   DEFAULT_PRESET as DEFAULT_PRESET_KEY,
 } from '../presets/presets';
+import { ALL_BIRD_CLIPS, BIRD_MODEL_OPTIONS } from '../utils/birds';
+import { CAMERA_DECLARATION } from '../utils/camera';
+import LIGHTING from '../utils/lighting';
+import { SKELETON_POSE_OPTIONS } from '../utils/skeletonPose';
 
 const SCENE_LABEL = 'One In The Hand';
+const CAMERA_FOLDER_PATH = `${SCENE_LABEL}.Camera`;
+const LIGHTING_FOLDER_PATH = `${SCENE_LABEL}.Lighting`;
 const COLLAPSED = { collapsed: true };
 
-const BIRD_MODEL_OPTIONS = {
-  Hummingbird: 'hummingbird',
-  Kingfisher: 'kingfisher',
-  Robin: 'robin',
-};
-
-const BIRD1_CLIP_OPTIONS = {
-  Robin_Bird_Idle2: 'Robin_Bird_Idle2',
-  idleA1_bird: 'idleA1_bird',
-  idleA2_bird: 'idleA2_bird',
-  idleB1: 'idleB1',
-  'take 001': 'take 001',
-};
-
-const BIRD2_CLIP_OPTIONS = {
-  Robin_Bird_Idle2: 'Robin_Bird_Idle2',
-  idleA1_bird: 'idleA1_bird',
-  idleA2_bird: 'idleA2_bird',
-  idleB1: 'idleB1',
-  'take 001': 'take 001',
-};
-
-const SKELETON_POSE_OPTIONS = {
-  one_in_the_hand: 'one_in_the_hand',
-  two_in_the_chest: 'two_in_the_chest',
+const BIRD_ANCHOR_OPTIONS = {
+  'Index Finger': 'finger',
+  'Ribcage Branch': 'chest',
+  'Free (World)': 'world',
 };
 
 function getPresetControls({ currentControls, presetSnapshot }) {
@@ -51,33 +44,48 @@ function buildBirdControls(prefix, preset) {
   return folder(
     {
       [`${prefix}Model`]: {
-        label: 'Model',
+        label: 'Species',
         options: BIRD_MODEL_OPTIONS,
         value: preset[`${prefix}Model`],
       },
       [`${prefix}Clip`]: {
-        label: 'Clip',
-        options: prefix === 'bird1' ? BIRD1_CLIP_OPTIONS : BIRD2_CLIP_OPTIONS,
+        label: 'Animation Clip',
+        options: ALL_BIRD_CLIPS,
         value: preset[`${prefix}Clip`],
       },
+      [`${prefix}Anchor`]: {
+        label: 'Perch Anchor',
+        options: BIRD_ANCHOR_OPTIONS,
+        value: preset[`${prefix}Anchor`],
+      },
+      [`${prefix}Speed`]: {
+        label: 'Anim Speed',
+        max: 2.5,
+        min: 0,
+        step: 0.05,
+        value: preset[`${prefix}Speed`],
+      },
       [`${prefix}Position`]: {
-        label: 'Position',
+        label: 'Offset',
+        step: 0.005,
         value: preset[`${prefix}Position`],
-        step: 0.01,
       },
       [`${prefix}Rotation`]: {
         label: 'Rotation',
+        step: 0.02,
         value: preset[`${prefix}Rotation`],
-        step: 0.01,
       },
       [`${prefix}Scale`]: {
         label: 'Scale',
-        min: 0.002,
-        max: 2,
-        step: 0.001,
+        max: 2.5,
+        min: 0.2,
+        step: 0.01,
         value: preset[`${prefix}Scale`],
       },
-      [`${prefix}Color`]: { label: 'Color', value: preset[`${prefix}Color`] },
+      [`${prefix}Color`]: {
+        label: 'Tint',
+        value: preset[`${prefix}Color`],
+      },
     },
     COLLAPSED
   );
@@ -96,80 +104,137 @@ export default function useSceneControls() {
   });
 
   const p = PRESETS[initialPreset] || PRESETS[DEFAULT_PRESET_KEY];
-
-  const cameraDeclaration = useMemo(() => {
-    return {
-      autoFit: p.cameraAutoFit,
-      defaultMode: p.cameraMode,
-      far: p.cameraFar,
-      near: p.cameraNear,
-      orbit: p.cameraOrbit,
-      spline: p.cameraSpline,
-    };
-  }, [
-    p.cameraAutoFit,
-    p.cameraFar,
-    p.cameraMode,
-    p.cameraNear,
-    p.cameraOrbit,
-    p.cameraSpline,
-  ]);
+  const cameraApiRef = useRef(null);
 
   const { buildCamera, cameraControls } = useSceneCameraControls({
-    camera: cameraDeclaration,
-    cameraFolderPath: `${SCENE_LABEL}.Camera`,
+    apiRef: cameraApiRef,
+    camera: CAMERA_DECLARATION,
+    cameraFolderPath: CAMERA_FOLDER_PATH,
     controlsSnapshotRef,
+  });
+
+  const { buildLighting, lightingControls } = useSceneLightingControls({
+    controlsSnapshotRef,
+    lighting: LIGHTING,
+    lightingFolderPath: LIGHTING_FOLDER_PATH,
   });
 
   const [controls, setControls] = useControls(SCENE_LABEL, () => ({
     Presets: presetsFolder,
     Camera: folder(cameraControls, COLLAPSED),
-    Scene: folder(
+    Lighting: folder(lightingControls, COLLAPSED),
+    'Camera Motion': folder(
       {
-        backgroundColor: { label: 'Background', value: p.backgroundColor },
-        fogColor: { label: 'Fog Color', value: p.fogColor },
-        fogNear: {
-          label: 'Fog Near',
-          value: p.fogNear,
-          min: 0,
-          max: 12,
-          step: 0.1,
+        cameraSwayEnabled: {
+          label: 'Cinematic Sway',
+          value: p.cameraSwayEnabled,
         },
-        fogFar: {
-          label: 'Fog Far',
-          value: p.fogFar,
-          min: 1,
+        cameraSwayAzimuth: {
+          label: 'Sway Arc (°)',
+          max: 45,
+          min: 0,
+          step: 0.5,
+          value: p.cameraSwayAzimuth,
+        },
+        cameraSwayElevation: {
+          label: 'Vertical Drift (°)',
+          max: 15,
+          min: 0,
+          step: 0.25,
+          value: p.cameraSwayElevation,
+        },
+        cameraSwayDepth: {
+          label: 'Zoom Breath',
+          max: 0.4,
+          min: 0,
+          step: 0.01,
+          value: p.cameraSwayDepth,
+        },
+        cameraSwayPeriod: {
+          label: 'Loop Period (s)',
           max: 30,
-          step: 0.1,
+          min: 4,
+          step: 1,
+          value: p.cameraSwayPeriod,
         },
       },
       COLLAPSED
     ),
-    Lighting: folder(
+    Atmosphere: folder(
       {
-        ambientColor: { label: 'Ambient Color', value: p.ambientColor },
-        ambientIntensity: {
-          label: 'Ambient Intensity',
-          value: p.ambientIntensity,
-          min: 0,
-          max: 8,
-          step: 0.05,
-        },
-        directionalColor: {
-          label: 'Directional Color',
-          value: p.directionalColor,
-        },
-        directionalIntensity: {
-          label: 'Directional Intensity',
-          value: p.directionalIntensity,
-          min: 0,
+        backgroundColor: { label: 'Backdrop Low', value: p.backgroundColor },
+        backdropTopColor: { label: 'Backdrop High', value: p.backdropTopColor },
+        fogColor: { label: 'Fog Color', value: p.fogColor },
+        fogNear: {
+          label: 'Fog Near',
           max: 12,
-          step: 0.05,
+          min: 0.5,
+          step: 0.1,
+          value: p.fogNear,
         },
-        directionalPosition: {
-          label: 'Directional Position',
-          value: p.directionalPosition,
-          step: 0.01,
+        fogFar: {
+          label: 'Fog Far',
+          max: 30,
+          min: 2,
+          step: 0.2,
+          value: p.fogFar,
+        },
+        envIntensity: {
+          label: 'Studio IBL',
+          max: 2,
+          min: 0,
+          step: 0.02,
+          value: p.envIntensity,
+        },
+        envRotation: {
+          label: 'IBL Rotation',
+          max: 6.28,
+          min: 0,
+          step: 0.05,
+          value: p.envRotation,
+        },
+        dustVisible: { label: 'Dust Motes', value: p.dustVisible },
+        dustColor: { label: 'Dust Color', value: p.dustColor },
+        dustOpacity: {
+          label: 'Dust Opacity',
+          max: 1,
+          min: 0,
+          step: 0.02,
+          value: p.dustOpacity,
+        },
+      },
+      COLLAPSED
+    ),
+    'Post Processing': folder(
+      {
+        postEnabled: { label: 'Enabled', value: p.postEnabled },
+        postAO: {
+          label: 'Ambient Occlusion',
+          max: 1.2,
+          min: 0,
+          step: 0.05,
+          value: p.postAO,
+        },
+        postBloom: {
+          label: 'Bloom',
+          max: 0.3,
+          min: 0,
+          step: 0.005,
+          value: p.postBloom,
+        },
+        postGrain: {
+          label: 'Film Grain',
+          max: 0.1,
+          min: 0,
+          step: 0.002,
+          value: p.postGrain,
+        },
+        postVignette: {
+          label: 'Vignette',
+          max: 1,
+          min: 0,
+          step: 0.02,
+          value: p.postVignette,
         },
       },
       COLLAPSED
@@ -181,44 +246,64 @@ export default function useSceneControls() {
           options: SKELETON_POSE_OPTIONS,
           value: p.skeletonPose,
         },
+        skeletonMotion: {
+          label: 'Breathing Motion',
+          max: 2.5,
+          min: 0,
+          step: 0.05,
+          value: p.skeletonMotion,
+        },
+        boneTint: { label: 'Bone Tint', value: p.boneTint },
+        boneRoughness: {
+          label: 'Bone Roughness',
+          max: 1,
+          min: 0.1,
+          step: 0.02,
+          value: p.boneRoughness,
+        },
         skeletonPosition: {
           label: 'Position',
-          value: p.skeletonPosition,
           step: 0.01,
+          value: p.skeletonPosition,
         },
         skeletonRotation: {
           label: 'Rotation',
-          value: p.skeletonRotation,
           step: 0.01,
+          value: p.skeletonRotation,
         },
         skeletonScale: {
           label: 'Scale',
+          max: 0.3,
+          min: 0.02,
+          step: 0.005,
           value: p.skeletonScale,
-          min: 0.1,
-          max: 3,
-          step: 0.01,
         },
       },
       COLLAPSED
     ),
     Branch: folder(
       {
+        branchColor: { label: 'Bark Tint', value: p.branchColor },
         branchPosition: {
-          label: 'Position',
+          label: 'Offset',
+          step: 0.005,
           value: p.branchPosition,
-          step: 0.01,
         },
         branchRotation: {
           label: 'Rotation',
+          step: 0.02,
           value: p.branchRotation,
-          step: 0.01,
         },
-        branchScale: { label: 'Scale', value: p.branchScale, step: 0.01 },
+        branchScale: {
+          label: 'Scale',
+          step: 0.001,
+          value: p.branchScale,
+        },
       },
       COLLAPSED
     ),
-    Bird1: buildBirdControls('bird1', p),
-    Bird2: buildBirdControls('bird2', p),
+    'Bird 1': buildBirdControls('bird1', p),
+    'Bird 2': buildBirdControls('bird2', p),
   }));
 
   useEffect(() => {
@@ -226,34 +311,37 @@ export default function useSceneControls() {
   }, [attachSetControls, setControls]);
 
   useEffect(() => {
-    controlsSnapshotRef.current = controls;
+    controlsSnapshotRef.current = { ...controls };
   }, [controls, controlsSnapshotRef]);
 
-  const cameraControlsKey = useMemo(() => {
-    return JSON.stringify(
-      Object.fromEntries(
-        Object.entries(controls).filter(([key]) => {
-          return (
-            key === 'preset' ||
-            key.startsWith('camera') ||
-            key.startsWith('orbit') ||
-            key.startsWith('fixed') ||
-            key.startsWith('spline') ||
-            key.startsWith('operator')
-          );
-        })
-      )
-    );
-  }, [controls]);
+  useMediaRecorder({ fileName: SCENE_LABEL });
 
-  const camera = useMemo(() => {
-    return buildCamera(controls);
-  }, [buildCamera, cameraControlsKey]);
+  const cameraControlsKey = useMemo(
+    () => getCameraControlsKey(controls),
+    [controls]
+  );
+  const camera = useMemo(
+    () => buildCamera(controls),
+    [buildCamera, cameraControlsKey]
+  );
 
-  return useMemo(() => {
-    return {
+  const lightingControlsKey = useMemo(
+    () => getLightingControlsKey(controls),
+    [controls]
+  );
+  const lighting = useMemo(
+    () => buildLighting(controls),
+    [buildLighting, lightingControlsKey]
+  );
+
+  return useMemo(
+    () => ({
       ...controls,
       camera,
-    };
-  }, [camera, controls]);
+      cameraApiRef,
+      cameraControlsKey,
+      lighting,
+    }),
+    [camera, cameraControlsKey, controls, lighting]
+  );
 }

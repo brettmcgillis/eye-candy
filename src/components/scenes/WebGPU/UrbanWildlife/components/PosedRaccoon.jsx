@@ -11,31 +11,39 @@ import BowieKnife from '@elements/BowieKnife/BowieKnife';
 import Magnum from '@elements/Magnum/Magnum';
 import { modelFile } from '@utils/appUtils';
 
+import useReach from '../hooks/useReach';
+import GroundGun from './GroundGun';
+import VanierCassette from './VanierCassette';
+
 const MODEL = modelFile('racoon.glb');
 useGLTF.preload(MODEL);
 
 // Hand bones live in the flattened `nodes` graph from useGraph (they're mounted at
 // render time via <primitive object={nodes._rootJoint} />), NOT under the cloned
 // scene root — so look them up by name in `nodes`.
+const CASSETTE_HOLD = {
+  position: [0.05, 0.025, 0.02],
+  rotation: [0, 0, Math.PI],
+};
+
 const HAND_BONES = {
   right: 'RightHand_042',
   left: 'LeftHand_056',
 };
 
-// A single raccoon frozen (or playing) on a chosen clip. Poses authored in the
-// GLTF Workbench are stored as single-frame animations, so by default we play the
-// clip and pause it on frame 0 to use it as a static hero pose. Optionally holds
-// a weapon ('gun' | 'knife'), parented to a hand bone so it tracks the pose.
 export default function PosedRaccoon({
   pose,
   animate = false,
   weapon = 'none',
   weaponHand = 'right',
+  reach = 'none',
+  fade = 0,
+  phase = 0,
   gunTransform,
   knifeTransform,
   ...props
 }) {
-  const holdsWeapon = weapon === 'gun' || weapon === 'knife';
+  const holdsWeapon = ['gun', 'knife', 'cassette'].includes(weapon);
   const weaponTransform = weapon === 'knife' ? knifeTransform : gunTransform;
   const group = useRef();
   const { scene, animations } = useGLTF(MODEL);
@@ -59,6 +67,8 @@ export default function PosedRaccoon({
     [animations]
   );
   const { actions, mixer } = useAnimations(clonedAnimations, group);
+  useReach(nodes, group, reach, fade, phase);
+  const playing = useRef(null);
 
   // A group we own and reparent under the chosen hand bone; the weapon is portaled
   // into it so it inherits the bone's animated world transform.
@@ -66,16 +76,22 @@ export default function PosedRaccoon({
 
   useEffect(() => {
     const action = pose ? actions[pose] : null;
-    if (!action) return undefined;
-    mixer.stopAllAction();
+    if (!action) return;
+    const prev = playing.current?.action;
+    if (prev === action && playing.current.animate === animate) return;
+    const blend = fade > 0 && prev && prev !== action;
+    if (!blend) mixer.stopAllAction();
     action.reset().play();
     if (!animate) {
       action.paused = true;
       action.time = 0;
-      mixer.update(0);
     }
-    return () => action.stop();
-  }, [actions, pose, animate, mixer]);
+    if (blend) action.crossFadeFrom(prev, fade, false);
+    else mixer.update(0);
+    playing.current = { action, animate };
+  }, [actions, pose, animate, mixer, fade]);
+
+  useEffect(() => () => mixer.stopAllAction(), [mixer]);
 
   // Attach / detach the weapon mount to the appropriate hand bone.
   useEffect(() => {
@@ -88,12 +104,18 @@ export default function PosedRaccoon({
 
   // Keep the weapon mount's local transform in sync with the tuning controls.
   useEffect(() => {
+    if (weapon === 'cassette') {
+      weaponMount.position.set(0, 0, 0);
+      weaponMount.rotation.set(0, 0, 0);
+      weaponMount.scale.setScalar(1);
+      return;
+    }
     if (!weaponTransform) return;
     const { scale, posX, posY, posZ, rotX, rotY, rotZ } = weaponTransform;
     weaponMount.position.set(posX, posY, posZ);
     weaponMount.rotation.set(rotX, rotY, rotZ);
     weaponMount.scale.setScalar(scale);
-  }, [weaponMount, weaponTransform]);
+  }, [weapon, weaponMount, weaponTransform]);
 
   return (
     <group ref={group} {...props} dispose={null}>
@@ -119,7 +141,16 @@ export default function PosedRaccoon({
         />
       </group>
       {weapon === 'gun' && createPortal(<Magnum />, weaponMount)}
+      {weapon === 'gunGround' && (
+        <GroundGun
+          rootRef={group}
+          rightHand={nodes[HAND_BONES.right]}
+          leftHand={nodes[HAND_BONES.left]}
+        />
+      )}
       {weapon === 'knife' && createPortal(<BowieKnife />, weaponMount)}
+      {weapon === 'cassette' &&
+        createPortal(<VanierCassette {...CASSETTE_HOLD} />, weaponMount)}
     </group>
   );
 }

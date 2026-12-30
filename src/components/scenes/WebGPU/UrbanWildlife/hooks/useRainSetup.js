@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { ALLEY_FAR_Z, ALLEY_NEAR_Z } from '../components/Alley';
+import { STREET_DEPTH } from '../components/alley/CrossStreet';
 
 const OPEN_RAIN_BOUNDS = [[-6, -10], [6, 8], 7];
 
@@ -9,8 +10,8 @@ export default function useRainSetup(config, alley) {
     () =>
       alley.alleyEnabled
         ? [
-            [alley.alleyLeftX, ALLEY_FAR_Z],
-            [alley.alleyRightX, ALLEY_NEAR_Z],
+            [alley.alleyLeftX - 2, ALLEY_FAR_Z - STREET_DEPTH],
+            [alley.alleyRightX + 2, ALLEY_NEAR_Z],
             alley.alleyWallHeight,
           ]
         : OPEN_RAIN_BOUNDS,
@@ -41,10 +42,10 @@ export default function useRainSetup(config, alley) {
           reach: 3.2,
         },
         {
-          position: [0, 2.5, ALLEY_FAR_Z + 3],
-          color: alley.backGlowColor,
-          strength: 0.6,
-          reach: 6,
+          position: [5.2, 6.5, ALLEY_FAR_Z - STREET_DEPTH + 3.6],
+          color: alley.streetLightColor,
+          strength: 0.8,
+          reach: 7,
         }
       );
     }

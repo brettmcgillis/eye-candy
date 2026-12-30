@@ -2,7 +2,15 @@
 
 /* eslint-disable import/no-extraneous-dependencies, no-await-in-loop */
 import { spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -14,6 +22,7 @@ import {
   canonicalArgv,
   defaultsFor,
   normalizeOptions,
+  optionsFromPreset,
   resolveIgPreset,
   usageFor,
 } from '../src/modules/rorschach/renderOptions.mjs';
@@ -39,6 +48,12 @@ import {
   rollArgs,
   setGrowth,
 } from './lib/rorschachRender.mjs';
+import {
+  cellIndex,
+  groundAt,
+  planZoom,
+  visibleCells,
+} from './lib/rorschachZoom.mjs';
 import { writeVideoSidecar } from './lib/videoMetadata.mjs';
 
 const DEFAULTS = defaultsFor('video');
@@ -456,6 +471,382 @@ async function renderGrowth(kernel, { options, renderOptions, roll, sink }) {
   return { presets, totalFrames: total };
 }
 
+const HERO_LOOK_KEYS = [
+  'bloom',
+  'bloomRadius',
+  'bloomStrength',
+  'bloomThreshold',
+  'flatten',
+  'flattenAxis',
+  'flattenEnabled',
+];
+
+function heroLook(hero) {
+  const fromPreset = optionsFromPreset(hero, 'video');
+  return Object.fromEntries(
+    HERO_LOOK_KEYS.filter((key) => key in fromPreset).map((key) => [
+      key,
+      fromPreset[key],
+    ])
+  );
+}
+
+const tierSize = (tier) => ({ height: tier.height, width: tier.width });
+
+const MOSAIC_SUBSAMPLE = 4;
+
+// The mosaic preset, grown and rendered once, then read back as the mean
+// colour under each cell of the camera the pull-back settles on.
+async function mosaicSampler(kernel, { camera, mosaic, renderOptions }) {
+  const options = { ...renderOptions, ...heroLook(mosaic), overlay: false };
+  const test = buildTest(kernel, mosaic, options);
+  setGrowth(test, 1);
+  const raw = await renderFrame(kernel, {
+    config: mosaic,
+    options,
+    output: 'raw',
+    test,
+    view: 'front',
+  });
+  const side = Math.round(camera.across) * MOSAIC_SUBSAMPLE;
+  const pixels = await sharp(raw, {
+    raw: { channels: 4, height: options.height, width: options.width },
+  })
+    .resize(side, side, { fit: 'fill' })
+    .raw()
+    .toBuffer();
+  const toPixel = (cell, centre) =>
+    ((cell - centre) / camera.across + 0.5) * side;
+  return (i, j) => {
+    const x0 = Math.round(toPixel(i - 0.5, camera.cx));
+    const x1 = Math.round(toPixel(i + 0.5, camera.cx));
+    const y0 = Math.round(toPixel(j - 0.5, camera.cy));
+    const y1 = Math.round(toPixel(j + 0.5, camera.cy));
+    if (x1 <= 0 || y1 <= 0 || x0 >= side || y0 >= side) return null;
+    const sum = [0, 0, 0];
+    let count = 0;
+    for (let y = Math.max(0, y0); y < Math.min(side, y1); y += 1) {
+      for (let x = Math.max(0, x0); x < Math.min(side, x1); x += 1) {
+        const n = (y * side + x) * 4;
+        sum[0] += pixels[n];
+        sum[1] += pixels[n + 1];
+        sum[2] += pixels[n + 2];
+        count += 1;
+      }
+    }
+    return sum.map((value) => Math.round(value / count));
+  };
+}
+
+const rgbHex = (rgb) =>
+  `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+
+// How far a tile is pulled toward its mosaic colour: none at the size cells
+// have before the pull-back, MOSAIC_PULL once they reach the mosaic's size.
+// Without it the lines, not the grounds, set a small cell's colour and the
+// mosaic never reads.
+const MOSAIC_PULL = 0.6;
+
+function mosaicPull(cellHeight, startHeight, endHeight) {
+  const u =
+    Math.log(startHeight / cellHeight) / Math.log(startHeight / endHeight);
+  const t = Math.min(1, Math.max(0, u));
+  return MOSAIC_PULL * t * t * (3 - 2 * t);
+}
+
+function tint(tile, rgb, weight) {
+  const out = Buffer.allocUnsafe(tile.length);
+  for (let n = 0; n < tile.length; n += 4) {
+    out[n] = tile[n] + (rgb[0] - tile[n]) * weight;
+    out[n + 1] = tile[n + 1] + (rgb[1] - tile[n + 1]) * weight;
+    out[n + 2] = tile[n + 2] + (rgb[2] - tile[n + 2]) * weight;
+    out[n + 3] = tile[n + 3];
+  }
+  return out;
+}
+
+class ByteCache {
+  constructor(budget) {
+    this.budget = budget;
+    this.bytes = 0;
+    this.entries = new Map();
+  }
+
+  get(key) {
+    const value = this.entries.get(key);
+    if (value === undefined) return undefined;
+    this.entries.delete(key);
+    this.entries.set(key, value);
+    return value;
+  }
+
+  set(key, value) {
+    if (this.entries.has(key)) this.bytes -= this.entries.get(key).length;
+    this.entries.delete(key);
+    this.entries.set(key, value);
+    this.bytes += value.length;
+    while (this.bytes > this.budget && this.entries.size > 1) {
+      const [oldest, evicted] = this.entries.entries().next().value;
+      this.entries.delete(oldest);
+      this.bytes -= evicted.length;
+    }
+  }
+}
+
+function blit(frame, frameWidth, frameHeight, tile, rect) {
+  const width = rect.right - rect.left;
+  const x0 = Math.max(0, rect.left);
+  const x1 = Math.min(frameWidth, rect.right);
+  const y0 = Math.max(0, rect.top);
+  const y1 = Math.min(frameHeight, rect.bottom);
+  for (let y = y0; y < y1; y += 1) {
+    const source = ((y - rect.top) * width + (x0 - rect.left)) * 4;
+    tile.copy(frame, (y * frameWidth + x0) * 4, source, source + (x1 - x0) * 4);
+  }
+}
+
+function blend(a, b, weight) {
+  const out = Buffer.allocUnsafe(a.length);
+  for (let n = 0; n < a.length; n += 1) {
+    out[n] = a[n] + (b[n] - a[n]) * weight;
+  }
+  return out;
+}
+
+// "zoom" — one test grows full-frame, then the camera pulls back to show it was
+// one cell of a grid, again and again, then pans across an endless field of
+// cells. Every cell is its own roll, seeded from its grid position.
+//
+// Building a test costs about a second and switching the capturer to another
+// test costs ~150ms, while re-rendering the same test is ~20ms. So the mode is
+// cell-major: plan every frame first, then build each cell once and render
+// every tile it will ever need (one per size tier and growth step) to disk,
+// then composite the frames from those tiles.
+async function renderZoom(kernel, { options, renderOptions, roll, sink }) {
+  const { width, height } = renderOptions;
+  const { cells, layersFor, ordered, tierList, timeline, total } = planZoom(
+    options,
+    { height, width }
+  );
+  const hero = options.zoomHero;
+  const mosaicGround = options.zoomMosaic
+    ? await mosaicSampler(kernel, {
+        camera: timeline.settled,
+        mosaic: options.zoomMosaic,
+        renderOptions: {
+          ...renderOptions,
+          ...tierSize(tierList[1] ?? tierList[0]),
+        },
+      })
+    : () => null;
+  let first = options.batch;
+  if (typeof first !== 'number') first = hero?.seed ?? kernel.randomSeed();
+
+  const mosaicColors = new Map();
+  cells.forEach((cell) => {
+    const rgb = mosaicGround(cell.i, cell.j);
+    if (rgb) mosaicColors.set(cell.id, rgb);
+  });
+
+  const tileCount = ordered.reduce(
+    (sum, cell) =>
+      sum + [...cell.tiles.values()].reduce((n, steps) => n + steps.size, 0),
+    0
+  );
+  process.stdout.write(
+    `rendering zoom: ${timeline.duration.toFixed(1)}s, ${total} frames, ` +
+      `${ordered.length} cells, ${tileCount} tiles\n`
+  );
+
+  const keepTiles = typeof options.zoomTiles === 'string';
+  const tileDir = keepTiles
+    ? path.resolve(REPO_ROOT, options.zoomTiles)
+    : await mkdtemp(path.join(os.tmpdir(), 'rorschach-zoom-'));
+  if (keepTiles) await mkdir(tileDir, { recursive: true });
+  const hasTile = async (file, tier) => {
+    try {
+      return (await stat(file)).size === tier.width * tier.height * 4;
+    } catch {
+      return false;
+    }
+  };
+  const tilePath = (id, k, step) =>
+    path.join(tileDir, `${id}-${k}-${step}.raw`);
+  const presets = [];
+
+  try {
+    const tileProgress = createProgress('rendering tiles', tileCount);
+    let rendered = 0;
+    for (let c = 0; c < ordered.length; c += 1) {
+      const cell = ordered[c];
+      const config =
+        cell.id === 0 && hero
+          ? hero
+          : kernel.rollTestConfig(kernel.seedAt(first, cell.id), {
+              ...roll,
+              ground:
+                options.zoomGround === 'field'
+                  ? {
+                      backgroundColor: mosaicColors.has(cell.id)
+                        ? rgbHex(mosaicColors.get(cell.id))
+                        : groundAt(
+                            cell.i,
+                            cell.j,
+                            first,
+                            kernel,
+                            hero?.backgroundColor ?? null
+                          ),
+                    }
+                  : null,
+            });
+      presets.push(config);
+      const missing = new Map();
+      const tierKeys = [...cell.tiles.keys()].sort((a, b) => a - b);
+      for (let t = 0; t < tierKeys.length; t += 1) {
+        const k = tierKeys[t];
+        const steps = [...cell.tiles.get(k)].sort((a, b) => a - b);
+        const flags = await Promise.all(
+          steps.map((step) => hasTile(tilePath(cell.id, k, step), tierList[k]))
+        );
+        const todo = steps.filter((step, n) => !flags[n]);
+        rendered += steps.length - todo.length;
+        if (todo.length > 0) missing.set(k, todo);
+      }
+      tileProgress.update(rendered);
+      if (c % 100 === 0) {
+        tileProgress.log(
+          `cell ${c + 1}/${ordered.length}, rss ${Math.round(
+            process.memoryUsage().rss / 1024 ** 2
+          )}MB`
+        );
+      }
+      if (missing.size === 0) {
+        // eslint-disable-next-line no-continue
+        continue;
+      }
+      const cellOptions =
+        cell.id === 0 && hero
+          ? { ...renderOptions, ...heroLook(hero) }
+          : renderOptions;
+      const test = buildTest(kernel, config, cellOptions);
+      const tiers = [...missing.keys()];
+      for (let t = 0; t < tiers.length; t += 1) {
+        const k = tiers[t];
+        const tier = tierList[k];
+        const tierOptions = {
+          ...cellOptions,
+          height: tier.height,
+          overlay: false,
+          width: tier.width,
+        };
+        const steps = missing.get(k);
+        for (let n = 0; n < steps.length; n += 1) {
+          const step = steps[n];
+          setGrowth(test, step / tier.steps);
+          const raw = await renderFrame(kernel, {
+            config,
+            options: tierOptions,
+            output: 'raw',
+            test,
+            view: 'front',
+          });
+          await writeFile(tilePath(cell.id, k, step), raw);
+          rendered += 1;
+          tileProgress.update(rendered);
+        }
+      }
+    }
+    tileProgress.done('rendered tiles');
+
+    const tiles = new ByteCache(1.5 * 1024 ** 3);
+    const sized = new ByteCache(1024 ** 3);
+    const tileFor = async (id, { step, tier }) => {
+      const key = `${id}-${tier.k}-${step}`;
+      let data = tiles.get(key);
+      if (!data) {
+        data = await readFile(tilePath(id, tier.k, step));
+        tiles.set(key, data);
+      }
+      return data;
+    };
+    const sizedFor = async (id, layer, w, h) => {
+      const key = `${id}-${layer.tier.k}-${layer.step}-${w}x${h}`;
+      let data = sized.get(key);
+      if (!data) {
+        const source = await tileFor(id, layer);
+        data =
+          layer.tier.width === w && layer.tier.height === h
+            ? source
+            : await sharp(source, {
+                raw: {
+                  channels: 4,
+                  height: layer.tier.height,
+                  width: layer.tier.width,
+                },
+              })
+                .resize(w, h, { fit: 'fill' })
+                .raw()
+                .toBuffer();
+        sized.set(key, data);
+      }
+      return data;
+    };
+
+    const frameProgress = createProgress('compositing frames', total);
+    const frameBuffer = Buffer.alloc(width * height * 4);
+    for (let frame = 0; frame < total; frame += 1) {
+      const camera = timeline.at(frame / options.fps);
+      frameBuffer.fill(0);
+      const placed = await Promise.all(
+        visibleCells(camera, width, height).map(async (rect) => {
+          const cell = cells.get(cellIndex(rect.i, rect.j));
+          const w = rect.right - rect.left;
+          const h = rect.bottom - rect.top;
+          const layers = layersFor(cell, rect, frame);
+          const images = await Promise.all(
+            layers.map((layer) => sizedFor(cell.id, layer, w, h))
+          );
+          const tile =
+            images.length === 1
+              ? images[0]
+              : blend(images[0], images[1], layers[1].weight);
+          const target = mosaicColors.get(cell.id);
+          const pull = target
+            ? mosaicPull(
+                h,
+                height / options.zoomFactor ** options.zoomLevels,
+                height / options.zoomPullbackAcross
+              )
+            : 0;
+          return { rect, tile: pull > 0 ? tint(tile, target, pull) : tile };
+        })
+      );
+      placed.forEach(({ rect, tile }) =>
+        blit(frameBuffer, width, height, tile, rect)
+      );
+      const composed = await applyOverlay(
+        fromRaw(frameBuffer, renderOptions),
+        renderOptions,
+        'raw'
+      );
+      if (camera.fade > 0) {
+        const keep = 1 - camera.fade;
+        for (let n = 0; n < composed.length; n += 4) {
+          composed[n] *= keep;
+          composed[n + 1] *= keep;
+          composed[n + 2] *= keep;
+        }
+      }
+      await sink.write(composed);
+      frameProgress.update(frame + 1);
+    }
+    frameProgress.done('composited frames');
+  } finally {
+    if (!keepTiles) await rm(tileDir, { force: true, recursive: true });
+  }
+  return { presets, totalFrames: total };
+}
+
 // "breathe" — one test, one view, and the classic pattern evolving underneath
 // it. The camera never moves; the picture changes because the field driving the
 // ink is changing, which is the whole point of the pattern layer.
@@ -666,6 +1057,13 @@ async function main() {
           });
         } else if (options.mode === 'growth') {
           rendered = await renderGrowth(kernel, {
+            options,
+            renderOptions,
+            roll,
+            sink,
+          });
+        } else if (options.mode === 'zoom') {
+          rendered = await renderZoom(kernel, {
             options,
             renderOptions,
             roll,

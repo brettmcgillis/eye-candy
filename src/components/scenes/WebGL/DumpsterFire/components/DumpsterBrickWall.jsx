@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { InstancedRigidBodies } from '@react-three/rapier';
+
+import * as THREE from 'three';
 
 import { layoutWall } from '@modules/dumpsterFire';
 import { useCinderblocks } from '@modules/dumpsterFireRender';
@@ -8,10 +10,33 @@ import { useCinderblocks } from '@modules/dumpsterFireRender';
 import useTrashBlasterStore from '../hooks/useTrashBlasterStore';
 
 const WALL_BLOCK_MASS = 0.9;
+const workMatrix = new THREE.Matrix4();
+const workPosition = new THREE.Vector3();
+const workQuaternion = new THREE.Quaternion();
+const workEuler = new THREE.Euler();
+const UNIT_SCALE = new THREE.Vector3(1, 1, 1);
 
 function BrickWallBatch({ batch, onCollisionEnter }) {
   const bodiesRef = useRef([]);
+  const meshRef = useRef(null);
   const interactiveRootRef = useRef(null);
+
+  // Stamp initial instance matrices before the first paint so the wall never
+  // blinks out while Rapier initializes or pauses during countdowns.
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const { instances } = batch;
+    for (let i = 0; i < instances.length; i += 1) {
+      const { position, rotation } = instances[i];
+      workPosition.set(position[0], position[1], position[2]);
+      workEuler.set(rotation[0], rotation[1], rotation[2]);
+      workQuaternion.setFromEuler(workEuler);
+      workMatrix.compose(workPosition, workQuaternion, UNIT_SCALE);
+      mesh.setMatrixAt(i, workMatrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [batch]);
   const registerInteractiveTarget = useTrashBlasterStore(
     (s) => s.registerInteractiveTarget
   );
@@ -68,6 +93,7 @@ function BrickWallBatch({ batch, onCollisionEnter }) {
         ref={bodiesRef}
       >
         <instancedMesh
+          ref={meshRef}
           args={[batch.geometry, batch.material, batch.instances.length]}
           castShadow
           receiveShadow
@@ -106,13 +132,17 @@ export default function DumpsterBrickWall({ config, onTrashCollision }) {
             .filter((block) => block.variant === variant.index)
             .map((block) => ({
               key: `${variant.index}-${block.key}`,
+              type: config.stationary ? 'fixed' : 'dynamic',
               position: block.position,
               rotation: block.rotation,
-              userData: { isFlammableTrash: true },
+              userData: {
+                isFlammableTrash: true,
+                gameBrick: config.stationary,
+              },
             })),
         }))
         .filter((batch) => batch.instances.length > 0),
-    [blocks, variants]
+    [blocks, variants, config.stationary]
   );
 
   if (!config.brickWallEnabled || wallBatches.length === 0) {

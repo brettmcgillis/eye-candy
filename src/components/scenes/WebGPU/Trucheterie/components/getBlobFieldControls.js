@@ -1,6 +1,6 @@
 import { button } from 'leva';
 
-import { RENDER_OPTIONS } from '@modules/trucheterieBlob';
+import { MOTION, RENDER_OPTIONS } from '@modules/trucheterieBlob';
 import {
   LANE_MODES,
   PALETTE_NAMES,
@@ -30,6 +30,16 @@ const TRIANGLE_KEYS = [
 ];
 const isSquareSeeded = (get) =>
   isSeeded(get) && get(`${BLOB_PATH}.blobGridShape`) !== 'triangle';
+
+const motionOf = (get) => get(`${BLOB_PATH}.blobMotionMode`);
+const isMoving = (get) => motionOf(get) !== 'off';
+const isDrifting = (get) => motionOf(get) === 'drift';
+const motionTime = (key, saved, render) => {
+  const { default: value, label, max, min, step } = MOTION[key];
+  return {
+    [key]: { label, max, min, render, step, value: saved[key] ?? value },
+  };
+};
 
 // The blob field's parameters, mirroring the TurtleToy reference's own
 // control block one for one (todo.md, "IRREGULAR / BLOB FIELD EXAMPLE") —
@@ -228,5 +238,21 @@ export default function getBlobFieldControls(snapshot, setControlsRef) {
       options: { None: 0, Cells: 1, Connections: 2, Both: 3 },
       value: saved.blobDebug ?? 0,
     },
+    blobMotionMode: {
+      label: 'Motion',
+      options: { Off: 'off', Snake: 'flow', 'Snake + 45° Glide': 'drift' },
+      value: saved.blobMotionMode ?? MOTION.blobMotionMode.default,
+    },
+    ...motionTime('blobGrowSeconds', saved, isMoving),
+    ...motionTime('blobHoldSeconds', saved, isMoving),
+    ...motionTime('blobExitSeconds', saved, (get) => motionOf(get) === 'flow'),
+    ...motionTime('blobDriftGlideSeconds', saved, isDrifting),
+    blobDriftExit: {
+      label: MOTION.blobDriftExit.label,
+      options: { 'Leave Behind': 'leave', 'Snake Out': 'unspool' },
+      render: isDrifting,
+      value: saved.blobDriftExit ?? MOTION.blobDriftExit.default,
+    },
+    ...motionTime('blobMotionStagger', saved, isMoving),
   };
 }

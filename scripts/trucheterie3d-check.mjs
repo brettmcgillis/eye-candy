@@ -536,7 +536,7 @@ async function checkRender({ lights, look, tubes: kernel }, THREE) {
   };
   const grown = await litPixels();
   check(grown > size * size * 0.1, 'the default field draws almost nothing.');
-  rig.setGrowth(0.3);
+  rig.setMotion(config, { exit: 0, grow: 0.3 });
   const growing = await litPixels();
   check(
     growing > 0 && growing < grown,

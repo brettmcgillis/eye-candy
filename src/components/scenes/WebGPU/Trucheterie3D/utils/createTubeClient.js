@@ -2,6 +2,7 @@ import { configFrom } from '@modules/trucheterie3d';
 
 // Latest wins: while a build runs, newer requests replace each other and only
 // the last one is built next, so dragging a slider never queues a backlog.
+// `onBuilt` gets the tubes and the config they were asked for with.
 export default function createTubeClient(onBuilt) {
   const worker = new Worker(new URL('./tubes.worker.js', import.meta.url), {
     type: 'module',
@@ -9,9 +10,11 @@ export default function createTubeClient(onBuilt) {
   let id = 0;
   let busy = false;
   let pending = null;
+  let building = null;
 
   const send = (config) => {
     busy = true;
+    building = config;
     id += 1;
     worker.postMessage({ config: configFrom(config), id });
   };
@@ -34,7 +37,7 @@ export default function createTubeClient(onBuilt) {
       send(next);
       return;
     }
-    if (!data.error) onBuilt(data);
+    if (!data.error) onBuilt(data, building);
   };
 
   return {

@@ -47,16 +47,17 @@ export default function useLoopedSceneAudio(src, { volume = 0.5 } = {}) {
   useEffect(() => {
     const sound = soundRef.current;
 
-    if (!sound) {
-      return;
-    }
+    if (!sound) return undefined;
 
     if (audioEnabled) {
-      sound.play();
-      sound.fade(0, volume, FADE_MS);
-    } else {
-      sound.fade(volume, 0, FADE_MS);
-      setTimeout(() => sound.stop(), FADE_MS);
+      if (!sound.playing()) sound.play();
+      sound.fade(sound.volume(), volume, FADE_MS);
+      return undefined;
     }
+
+    if (!sound.playing()) return undefined;
+    sound.fade(sound.volume(), 0, FADE_MS);
+    const stopTimer = setTimeout(() => sound.stop(), FADE_MS);
+    return () => clearTimeout(stopTimer);
   }, [src, audioEnabled, volume]);
 }

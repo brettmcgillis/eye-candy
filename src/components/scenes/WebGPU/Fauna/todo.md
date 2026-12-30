@@ -12,6 +12,7 @@
 
 - [ ] Persistence: export/import worlds and a bestiary of favorite creatures
 - [ ] Headless stills CLI on the `@modules/fauna` kernel
+- [ ] take a look at https://sketch.async.systems/26121410-shoal/ THIS was the intent of Fauna
 
 ## // Presets
 

@@ -594,6 +594,11 @@ function paletteShuffledT(shuffleSeed, i) {
   return createRng(combineSeed(shuffleSeed, i, PALETTE_SHUFFLE_SALT))();
 }
 
+export function bundlePaletteT(i, bundleCount, paletteShuffleSeed = 0) {
+  if (paletteShuffleSeed) return paletteShuffledT(paletteShuffleSeed, i);
+  return i * (bundleCount > 1 ? 1 / (bundleCount - 1) : 0);
+}
+
 // Style generation: color/visibility/growth-delay for `bundleCount` bundles.
 // No ODE math at all — safe to recompute on every keystroke of monochrome/
 // inkColor/palette/Bundle Editor changes without the cost generateStructure
@@ -611,13 +616,9 @@ export function computeStyles(seed, bundleCount, options = {}) {
   } = options;
   const paletteColors = resolvePaletteColors(palette);
 
-  const evenT = bundleCount > 1 ? 1 / (bundleCount - 1) : 0;
-
   const styles = [];
   for (let i = 0; i < bundleCount; i += 1) {
-    const t = paletteShuffleSeed
-      ? paletteShuffledT(paletteShuffleSeed, i)
-      : i * evenT;
+    const t = bundlePaletteT(i, bundleCount, paletteShuffleSeed);
     const override = overrides[i] || {};
     styles.push({
       color: computeBundleColor(

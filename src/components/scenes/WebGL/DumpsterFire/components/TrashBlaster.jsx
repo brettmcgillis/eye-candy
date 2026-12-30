@@ -141,6 +141,10 @@ function InstancedTrashBodies({ asset, bodyRefsMap, onCollisionEnter }) {
   );
 }
 
+const heavyBags = SHOT_ASSET_OPTIONS.filter((asset) =>
+  asset.key.startsWith('garbage-bag')
+).map((asset) => ({ ...asset, mass: 2.5, scale: 1.2 }));
+
 export default function TrashBlaster({ shotConfig, onTrashCollision }) {
   const { shotBodiesRef } = useTrashBlaster(shotConfig);
 
@@ -148,7 +152,7 @@ export default function TrashBlaster({ shotConfig, onTrashCollision }) {
     <>
       <CleanupPlane />
 
-      {SHOT_ASSET_OPTIONS.map((asset) => (
+      {(shotConfig.boost ? heavyBags : SHOT_ASSET_OPTIONS).map((asset) => (
         <InstancedTrashBodies
           key={asset.key}
           asset={asset}

@@ -1,5 +1,5 @@
 /* eslint-disable no-param-reassign */
-import React, { memo, useEffect, useMemo, useState } from 'react';
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useFrame } from '@react-three/fiber';
 import { useRapier } from '@react-three/rapier';
@@ -7,20 +7,21 @@ import { useRapier } from '@react-three/rapier';
 import { Matrix4 } from 'three';
 
 import { bodyMatrix } from '../utils/boneDriver';
-import Impalements, { CAPACITY } from '../utils/impalements';
+import fan from '../utils/fan';
+import Impalements from '../utils/impalements';
 import { placeSwords } from '../utils/swordPlacement';
+import Ivy from './Ivy';
 
-const SLOT_STEP = 8;
-const hidden = new Matrix4().makeScale(0, 0, 0);
 const m = new Matrix4();
 const pullBack = new Matrix4();
-const counts = [];
 
 function ImpaledSwords({
   blades,
   generation,
   impalementsRef,
   placement,
+  ivy,
+  phase,
   ragdoll,
   rig,
   swordColliders,
@@ -28,12 +29,20 @@ function ImpaledSwords({
 }) {
   const { rapier, world } = useRapier();
 
+  const [sizes, setSizes] = useState(() => blades.map(() => 0));
   const impalements = useMemo(
-    () => new Impalements(world, rapier, ragdoll, blades),
+    () =>
+      new Impalements(world, rapier, ragdoll, blades, (records) => {
+        const next = blades.map(() => 0);
+        records.forEach(({ variant }) => {
+          next[variant] += 1;
+        });
+        setSizes(next);
+      }),
     [blades, ragdoll, rapier, world]
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     impalementsRef.current = impalements;
     return () => {
       impalements.dispose();
@@ -41,64 +50,70 @@ function ImpaledSwords({
     };
   }, [impalements, impalementsRef]);
 
-  useEffect(() => {
-    impalements.place(placeSwords(torsoTargets, blades, placement), rig);
-  }, [blades, impalements, placement, rig, torsoTargets]);
+  const placements = useMemo(() => {
+    const arrange = placement.fan ? fan : placeSwords;
+    return arrange(torsoTargets, blades, placement);
+  }, [blades, placement, torsoTargets]);
+  useLayoutEffect(() => {
+    impalements.place(placements, rig);
+  }, [impalements, placements, rig]);
 
-  useEffect(
+  useLayoutEffect(
     () => impalements.setColliders(swordColliders),
     [impalements, swordColliders]
   );
 
-  useEffect(() => impalements.clearStabs(), [generation, impalements]);
+  useLayoutEffect(() => impalements.clearStabs(), [generation, impalements]);
 
+  const counts = useMemo(() => new Uint16Array(blades.length), [blades]);
+  const painted = useRef(null);
   const meshes = useMemo(() => blades.map(() => ({ current: null })), [blades]);
-  const [sizes, setSizes] = useState(() => blades.map(() => SLOT_STEP));
 
   useFrame(({ clock }) => {
-    const now = clock.elapsedTime;
-    counts.length = 0;
-    blades.forEach(() => counts.push(0));
-    impalements.records.forEach((record) => {
+    if (ragdoll.pinned && painted.current === sizes) return;
+    painted.current = ragdoll.pinned ? sizes : null;
+    counts.fill(0);
+    const { records } = impalements;
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i];
       const mesh = meshes[record.variant].current;
       const slot = counts[record.variant];
       counts[record.variant] += 1;
-      if (!mesh || slot >= mesh.count) return;
-      bodyMatrix(ragdoll.bodies[record.segment], m).multiply(record.local);
-      const offset = Impalements.thrustOffset(record, now);
-      if (offset) m.multiply(pullBack.makeTranslation(0, -offset, 0));
-      mesh.setMatrixAt(slot, m);
-    });
-    meshes.forEach(({ current }, i) => {
-      if (!current) return;
-      for (let slot = counts[i]; slot < current.count; slot += 1)
-        current.setMatrixAt(slot, hidden);
-      current.instanceMatrix.needsUpdate = true;
-    });
-    if (counts.some((count, i) => count > sizes[i]))
-      setSizes(
-        sizes.map((size, i) =>
-          Math.min(
-            CAPACITY,
-            Math.max(size, Math.ceil(counts[i] / SLOT_STEP) * SLOT_STEP)
-          )
-        )
-      );
+      if (mesh && slot < mesh.count) {
+        bodyMatrix(ragdoll.bodies[record.segment], m).multiply(record.local);
+        const offset = Impalements.thrustOffset(record, clock.elapsedTime);
+        if (offset) m.multiply(pullBack.makeTranslation(0, -offset, 0));
+        mesh.setMatrixAt(slot, m);
+        if (slot === 0) mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
   });
 
-  // WebGPU sizes an instanced mesh's matrix buffer from `count` when the
-  // shader first builds, so count never shrinks below the allocation: spare
-  // slots are collapsed instead, and a full variant remounts one step larger.
-  return blades.map((blade, i) => (
-    <instancedMesh
-      key={`${blade.name}-${sizes[i]}`}
-      ref={meshes[i]}
-      args={[blade.geometry, blade.material, sizes[i]]}
-      castShadow
-      receiveShadow
-      frustumCulled={false}
-    />
-  ));
+  return (
+    <>
+      {ivy && (
+        <Ivy
+          body={ragdoll.bodies.chest}
+          origin={rig.byId.chest.origin}
+          phase={phase}
+          placements={placements}
+        />
+      )}
+      {blades.map(
+        (blade, i) =>
+          sizes[i] > 0 && (
+            <instancedMesh
+              key={`${blade.name}-${sizes[i]}`}
+              ref={meshes[i]}
+              args={[blade.geometry, blade.material, sizes[i]]}
+              castShadow
+              receiveShadow
+              frustumCulled={false}
+            />
+          )
+      )}
+    </>
+  );
 }
 
 export default memo(ImpaledSwords);

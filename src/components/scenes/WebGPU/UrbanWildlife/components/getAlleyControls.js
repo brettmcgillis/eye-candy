@@ -3,6 +3,8 @@ import { folder } from 'leva';
 import { GRAFFITI_FONTS } from '../hooks/useGraffitiTexture';
 
 const C = { collapsed: true };
+const WALL_TEXTURES = ['brick', 'brickDark', 'paintedBrick'];
+const RAT_ROUTES = ['rightWall', 'leftWall', 'crossing', 'gate'];
 
 const range = (p, key, label, min, max, step) => ({
   [key]: { value: p[key], min, max, step, label },
@@ -14,9 +16,9 @@ export const ALLEY_KEYS = [
   'alleyLeftX',
   'alleyRightX',
   'alleyWallHeight',
-  'brickColor',
-  'brickColor2',
-  'mortarColor',
+  'wallTexture',
+  'wallTexture2',
+  'wallTint',
   'brickScale',
   'wallGrime',
   'wallWetness',
@@ -46,9 +48,18 @@ export const ALLEY_KEYS = [
   'backGlowColor',
   'backGlowIntensity',
   'backLightIntensity',
+  'streetLightColor',
   'fenceZ',
+  'gateAngle',
   'dumpsterZ',
   'dumpsterRotY',
+  'dumpsterLidLeft',
+  'dumpsterLidRight',
+  'ratCam',
+  'ratCamRoute',
+  'viewerLight',
+  'viewerLightColor',
+  'story',
 ];
 
 export const RAIN_KEYS = [
@@ -70,9 +81,17 @@ export default function getAlleyControls(p) {
         ...range(p, 'alleyWallHeight', 'Wall Height', 3, 14, 0.1),
         Bricks: folder(
           {
-            ...color(p, 'brickColor', 'Brick'),
-            ...color(p, 'brickColor2', 'Brick 2'),
-            ...color(p, 'mortarColor', 'Mortar'),
+            wallTexture: {
+              value: p.wallTexture,
+              options: WALL_TEXTURES,
+              label: 'Left Wall',
+            },
+            wallTexture2: {
+              value: p.wallTexture2,
+              options: WALL_TEXTURES,
+              label: 'Right Wall',
+            },
+            ...color(p, 'wallTint', 'Tint'),
             ...range(p, 'brickScale', 'Brick Scale', 0.5, 3, 0.05),
             ...range(p, 'wallGrime', 'Grime', 0, 1, 0.01),
             ...range(p, 'wallWetness', 'Wetness', 0, 1, 0.01),
@@ -121,12 +140,33 @@ export default function getAlleyControls(p) {
           },
           C
         ),
-        'Far End': folder(
+        Street: folder(
           {
-            ...color(p, 'backGlowColor', 'Glow'),
-            ...range(p, 'backGlowIntensity', 'Glow Level', 0, 4, 0.01),
-            ...range(p, 'backLightIntensity', 'Backlight', 0, 80, 0.5),
+            ...color(p, 'backGlowColor', 'Sky Glow'),
+            ...range(p, 'backGlowIntensity', 'Sky Level', 0, 4, 0.01),
+            ...color(p, 'streetLightColor', 'Street Lamp'),
+            ...range(p, 'backLightIntensity', 'Lamp Light', 0, 200, 0.5),
             ...range(p, 'fenceZ', 'Fence Z', -14, -3, 0.05),
+            ...range(p, 'gateAngle', 'Gate Open', 0, 2.2, 0.01),
+          },
+          C
+        ),
+        'Rat Cam': folder(
+          {
+            ratCam: { value: p.ratCam, label: 'Follow Rat' },
+            ratCamRoute: {
+              value: p.ratCamRoute,
+              options: RAT_ROUTES,
+              label: 'Rat',
+            },
+          },
+          C
+        ),
+        Story: folder({ story: { value: p.story, label: 'Play Story' } }, C),
+        Viewer: folder(
+          {
+            ...range(p, 'viewerLight', 'Flashlight', 0, 30, 0.1),
+            viewerLightColor: { value: p.viewerLightColor, label: 'Color' },
           },
           C
         ),
@@ -134,6 +174,8 @@ export default function getAlleyControls(p) {
           {
             ...range(p, 'dumpsterZ', 'Along Wall', -12, 6, 0.05),
             ...range(p, 'dumpsterRotY', 'Rotate Y', -Math.PI, Math.PI, 0.05),
+            ...range(p, 'dumpsterLidLeft', 'Left Lid', -2, 2, 0.01),
+            ...range(p, 'dumpsterLidRight', 'Right Lid', -2, 2, 0.01),
           },
           C
         ),

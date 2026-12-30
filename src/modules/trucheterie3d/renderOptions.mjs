@@ -30,12 +30,20 @@ export const LANES_AS = ['tubes', 'membrane'];
 export const MEMBRANE_FINISHES = ['palette', 'foil', 'tintedFoil', 'matte'];
 export const MEMBRANE_SIDES = ['single', 'double'];
 export const PRESSURE_MODES = ['lift', 'normal'];
-export const PROFILES = ['round', 'half', 'ribbon'];
+export const PROFILES = ['round', 'half', 'ribbon', 'monolith'];
 export const JUNCTIONS = ['cap', 'weave'];
 export const HEIGHT_MODES = ['flat', 'terrace'];
-export const MOTION_MODES = ['off', 'grow', 'flow', 'inflate'];
+export const MOTION_MODES = ['off', 'grow', 'drift', 'flow', 'inflate'];
+export const DRIFT_EXITS = ['leave', 'unspool'];
 export const VIEWS = ['hero', 'top', 'low', 'side', 'under'];
-export const VIDEO_MODES = ['growth', 'flow', 'turntable', 'inflate'];
+export const VIDEO_MODES = [
+  'snake',
+  'drift',
+  'growth',
+  'flow',
+  'turntable',
+  'inflate',
+];
 export const PROJECTIONS = ['perspective', 'orthographic'];
 // Weave needs slack round the crossings at grid corners: at full width the
 // lanes touch edge to edge and three-way contacts there have no solution.
@@ -286,8 +294,13 @@ const FORM = {
   tubeProfile: inFacet(
     'form',
     choice('form', 'Profile', 'Profile', PROFILES, 'round', {
-      help: 'round: a full tube; half: half-round on a flat back; ribbon: a rounded flat band',
-      choiceLabels: { half: 'Half Round', ribbon: 'Ribbon', round: 'Round' },
+      help: 'round: a full tube; half: half-round on a flat back; ribbon: a rounded flat band; monolith: chamfered architectural bevels (typo.toys/gadget style)',
+      choiceLabels: {
+        half: 'Half Round',
+        monolith: 'Beveled Monolith',
+        ribbon: 'Ribbon',
+        round: 'Round',
+      },
     })
   ),
   tubeThickness: rolled(
@@ -395,9 +408,28 @@ const STAGE = {
 const MOTION = {
   motionMode: sceneOnly(
     choice('motion', null, 'Mode', MOTION_MODES, 'off', {
-      help: 'grow: tubes extrude along their channels, hold, and loop; flow: the palette drifts along the channels; inflate: a membrane breathes, pressure on then off',
+      choiceLabels: {
+        drift: 'Snake + 45° Glide',
+        flow: 'Palette Flow',
+        grow: 'Snake',
+        inflate: 'Inflate',
+        off: 'Off',
+      },
+      help: 'grow: the strokes snake in behind round heads, hold, then snake back out; drift: they snake in seen from above, then the camera glides 45° to an empty floor where the next seed snakes in; flow: palette drifts along channels; inflate: membrane breathes. A membrane has no strokes, so it only glides',
     })
   ),
+  driftExit: choice('motion', null, 'Drift Exit', DRIFT_EXITS, 'leave', {
+    choiceLabels: { leave: 'Leave Behind', unspool: 'Unspool in Wake' },
+    help: 'leave: finished field stays on the studio floor as the camera glides off it; unspool: strokes snake back out in the camera’s wake',
+    when: { motionMode: ['drift'] },
+  }),
+  driftGlideSeconds: num('motion', null, 'Glide Seconds', 2.2, 0.5, 10, 0.1, {
+    help: 'How long each 45° diagonal transition between fields takes',
+    when: { motionMode: ['drift'] },
+  }),
+  motionStagger: num('motion', null, 'Stagger', 0.75, 0, 1, 0.05, {
+    help: 'How long the small strokes wait for the big ones; 0 sends everything out together',
+  }),
   inflateSeconds: num('motion', null, 'Inflate Seconds', 5, 0.5, 60, 0.1, {
     help: 'How long pressure stays on each cycle',
     when: { motionMode: ['inflate'] },
@@ -406,10 +438,14 @@ const MOTION = {
     help: 'How long pressure stays off each cycle',
     when: { motionMode: ['inflate'] },
   }),
-  growSeconds: num('motion', null, 'Grow Seconds', 6, 0.5, 60, 0.1, {
-    help: 'How long the growth front takes to finish',
+  growSeconds: num('motion', null, 'Snake Seconds', 6, 0.5, 60, 0.1, {
+    help: 'How long the design takes to snake in',
   }),
   holdSeconds: num('motion', null, 'Hold Seconds', 3, 0, 60, 0.1),
+  exitSeconds: num('motion', null, 'Exit Seconds', 3, 0, 60, 0.1, {
+    help: 'How long the design takes to snake back out; 0 cuts straight to the loop',
+    when: { motionMode: ['grow'] },
+  }),
   paletteDrift: num('motion', null, 'Palette Drift', 1, -20, 20, 0.05, {
     help: 'Palette stops each channel moves through per second',
   }),
@@ -496,8 +532,8 @@ const RENDER = {
   base: standard.base('field'),
   mode: standard.mode(
     VIDEO_MODES,
-    'growth',
-    'growth: tubes extrude along their channels from the centre, then hold; flow: the grown field with its palette drifting; turntable: orbit a still field; inflate: a membrane inflates from flat, holds, then deflates'
+    'snake',
+    'snake: strokes snake in behind round heads, hold, then snake back out; drift: seen from above, each field snakes in and glides off 45° for the next seed; growth: snake in, then hold; flow: the grown field with its palette drifting; turntable: orbit a still field; inflate: a membrane inflates from flat, holds, then deflates'
   ),
   view: standard.view(VIEWS, 'hero'),
   ...standard.videoFormats(),

@@ -82,6 +82,11 @@ const FACET_LABELS = {
   structure: 'structure',
 };
 
+function heroText(value) {
+  if (!value) return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
 // What the next render will actually do, in a sentence. The pins are the whole
 // model here and they were invisible: forty checkboxes scattered down a form
 // answer "is this field held" but never "am I about to roll anything", which is
@@ -449,6 +454,7 @@ export default function RorschachWorkbenchPage() {
                         >
                           <option value="montage">Montage</option>
                           <option value="growth">Growth</option>
+                          <option value="zoom">Zoom</option>
                           <option value="breathe">Breathe</option>
                           <option value="turntable">Turntable</option>
                           <option value="cinematic">Cinematic</option>
@@ -626,6 +632,156 @@ export default function RorschachWorkbenchPage() {
                           onChange={(value) => setOption('turns', value)}
                           value={options.turns}
                         />
+                      ) : null}
+                      {options.mode === 'zoom' ? (
+                        <>
+                          <label className="rw-field" htmlFor="rw-zoom-ground">
+                            Grounds
+                            <select
+                              id="rw-zoom-ground"
+                              onChange={(event) =>
+                                setOption('zoomGround', event.target.value)
+                              }
+                              value={options.zoomGround}
+                            >
+                              <option value="field">Field</option>
+                              <option value="rolled">Rolled</option>
+                            </select>
+                          </label>
+                          <NumberField
+                            id="rw-zoomFactor"
+                            option="zoomFactor"
+                            label="Zoom factor"
+                            onChange={(value) => setOption('zoomFactor', value)}
+                            value={options.zoomFactor}
+                          />
+                          <NumberField
+                            id="rw-zoomLevels"
+                            option="zoomLevels"
+                            label="Zoom-outs"
+                            onChange={(value) => setOption('zoomLevels', value)}
+                            value={options.zoomLevels}
+                          />
+                          <NumberField
+                            id="rw-zoomGrowth"
+                            option="zoomGrowth"
+                            label="Growth s"
+                            onChange={(value) => setOption('zoomGrowth', value)}
+                            value={options.zoomGrowth}
+                          />
+                          <NumberField
+                            id="rw-zoomIntroHold"
+                            option="zoomIntroHold"
+                            label="Intro hold s"
+                            onChange={(value) =>
+                              setOption('zoomIntroHold', value)
+                            }
+                            value={options.zoomIntroHold}
+                          />
+                          <NumberField
+                            id="rw-zoomTransition"
+                            option="zoomTransition"
+                            label="Zoom s"
+                            onChange={(value) =>
+                              setOption('zoomTransition', value)
+                            }
+                            value={options.zoomTransition}
+                          />
+                          <NumberField
+                            id="rw-zoomHold"
+                            option="zoomHold"
+                            label="Hold s"
+                            onChange={(value) => setOption('zoomHold', value)}
+                            value={options.zoomHold}
+                          />
+                          <NumberField
+                            id="rw-zoomPan"
+                            option="zoomPan"
+                            label="Pan s"
+                            onChange={(value) => setOption('zoomPan', value)}
+                            value={options.zoomPan}
+                          />
+                          <NumberField
+                            id="rw-zoomPanSpeed"
+                            option="zoomPanSpeed"
+                            label="Pan cells/s"
+                            onChange={(value) =>
+                              setOption('zoomPanSpeed', value)
+                            }
+                            value={options.zoomPanSpeed}
+                          />
+                          <NumberField
+                            id="rw-zoomPanAngle"
+                            option="zoomPanAngle"
+                            label="Pan angle"
+                            onChange={(value) =>
+                              setOption('zoomPanAngle', value)
+                            }
+                            value={options.zoomPanAngle}
+                          />
+                          <NumberField
+                            id="rw-zoomPullback"
+                            option="zoomPullback"
+                            label="Pull-back s"
+                            onChange={(value) =>
+                              setOption('zoomPullback', value)
+                            }
+                            value={options.zoomPullback}
+                          />
+                          <NumberField
+                            id="rw-zoomPullbackAcross"
+                            option="zoomPullbackAcross"
+                            label="End cells across"
+                            onChange={(value) =>
+                              setOption('zoomPullbackAcross', value)
+                            }
+                            value={options.zoomPullbackAcross}
+                          />
+                          <NumberField
+                            id="rw-zoomFade"
+                            option="zoomFade"
+                            label="Fade s"
+                            onChange={(value) => setOption('zoomFade', value)}
+                            value={options.zoomFade}
+                          />
+                          <label
+                            className="rw-field rw-field--wide"
+                            htmlFor="rw-zoom-hero"
+                          >
+                            Centre cell preset (JSON, blank rolls it)
+                            <textarea
+                              id="rw-zoom-hero"
+                              onChange={(event) =>
+                                setOption('zoomHero', event.target.value)
+                              }
+                              rows={3}
+                              value={heroText(options.zoomHero)}
+                            />
+                          </label>
+                          <NumberField
+                            id="rw-zoomMosaicHold"
+                            option="zoomMosaicHold"
+                            label="Mosaic hold s"
+                            onChange={(value) =>
+                              setOption('zoomMosaicHold', value)
+                            }
+                            value={options.zoomMosaicHold}
+                          />
+                          <label
+                            className="rw-field rw-field--wide"
+                            htmlFor="rw-zoom-mosaic"
+                          >
+                            Mosaic preset (JSON, blank for no mosaic)
+                            <textarea
+                              id="rw-zoom-mosaic"
+                              onChange={(event) =>
+                                setOption('zoomMosaic', event.target.value)
+                              }
+                              rows={3}
+                              value={heroText(options.zoomMosaic)}
+                            />
+                          </label>
+                        </>
                       ) : null}
                       {options.mode === 'cinematic' ? (
                         <NumberField

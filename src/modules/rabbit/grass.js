@@ -54,6 +54,7 @@ export default function grassBlades({
   offsets,
   pressers = null,
   time,
+  windTime = time,
   uniforms,
 }) {
   const { bladeHeight, pressReach, windScale, windSpeed, windStrength } =
@@ -67,10 +68,15 @@ export default function grassBlades({
     const height = bladeHeight * data[i * 4 + 1];
     if (height > 0) {
       const gust =
-        perlin3(ox * windScale + time * windSpeed, oz * windScale, time * 0.1) *
+        perlin3(
+          ox * windScale + windTime * windSpeed,
+          oz * windScale,
+          windTime * 0.1
+        ) *
           0.5 +
         0.5;
-      const flutterBase = Math.sin(time * 3 + yaw * 7) * 0.04 * windStrength;
+      const flutterBase =
+        Math.sin(windTime * 3 + yaw * 7) * 0.04 * windStrength;
       const pushed = pressers?.count
         ? press([ox, oy + height * 0.4, oz], pressers, pressReach)
         : null;

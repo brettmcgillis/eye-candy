@@ -1,7 +1,12 @@
 /* eslint-disable no-param-reassign */
 import * as THREE from 'three/webgpu';
 
-import { MEMBRANE_KEYS, buildTubeMesh } from '@modules/trucheterie3d';
+import {
+  MEMBRANE_KEYS,
+  buildMovingTubes,
+  buildTubeFlow,
+  buildTubeMesh,
+} from '@modules/trucheterie3d';
 
 import sampleColors, { COLOR_KEYS } from './colors';
 import createStudio from './environment';
@@ -13,6 +18,7 @@ import {
 } from './materials';
 import createMembraneDisplay from './membraneDisplay';
 import createMembraneSolver from './membraneSolver';
+import { setRevealState } from './reveal';
 
 const keyOf = (config, keys) => keys.map((key) => config[key]).join('|');
 // A settled membrane stops stepping until something moves it again.
@@ -114,14 +120,24 @@ function membraneGeometry(display, membrane) {
 // mesh if a worker built it), and buildMembrane's skin when the lanes are a
 // membrane; `apply` re-dresses it. Meshes are in grid units and placed by
 // their transform, so turning or resizing the field never rebuilds them.
-export default function createTubeRig() {
+//
+// `setMotion` plays the snake reveal: the field sits in `stage`, which glides,
+// while the floor stays where it is.
+export default function createTubeRig({ withFloor = true } = {}) {
   const group = new THREE.Group();
+  const stage = new THREE.Group();
+  group.add(stage);
   const uniforms = createTubeUniforms();
   const material = createTubeMaterial(uniforms);
+  const movingMaterial = createTubeMaterial(uniforms, { moving: true });
   // A fresh Mesh per build, never an empty placeholder: WebGPU caches a
   // render object's attributes on its first draw, so a mesh first drawn
   // with an empty geometry keeps drawing nothing after a geometry swap.
   let body = null;
+  // The same tubes swept for the reveal, laid out once a field first moves. A
+  // mesh of its own, because WebGPU keeps a mesh's first shadow shader through
+  // a material swap.
+  let moving = null;
   let skin = null;
   let solver = null;
   let display = null;
@@ -139,7 +155,7 @@ export default function createTubeRig() {
   floorMesh.rotation.x = -Math.PI / 2;
   floorMesh.receiveShadow = true;
   floorMesh.userData.backdrop = 'shadow';
-  group.add(floorMesh);
+  if (withFloor) group.add(floorMesh);
 
   const studio = createStudio();
   let current = null;
@@ -149,13 +165,17 @@ export default function createTubeRig() {
   let reach = 1;
   let solveKey = null;
   let quiet = 0;
+  let inMotion = false;
 
-  const meshes = () => [body, skin].filter(Boolean);
+  const meshes = () => [body, moving?.mesh, skin].filter(Boolean);
 
   function paint(config, phase = 0) {
     const { field, membrane, tubes } = current;
-    if (body)
-      paintInto(body, sampleOf, sampleColors(tubes, field, config, phase));
+    if (body) {
+      const colors = sampleColors(tubes, field, config, phase);
+      paintInto(body, sampleOf, colors);
+      if (moving) paintInto(moving.mesh, moving.sampleOf, colors);
+    }
     if (skin) {
       const capped = { ...config, junction: 'cap' };
       paintInto(
@@ -164,6 +184,11 @@ export default function createTubeRig() {
         sampleColors(membrane, field, capped, phase)
       );
     }
+  }
+
+  function place(mesh, config) {
+    mesh.scale.setScalar(config.blobCanvasSize / current.tubes.gridSize);
+    mesh.rotation.y = ((config.planeRotation ?? 0) * Math.PI) / 180;
   }
 
   function toGeometry(mesh) {
@@ -184,15 +209,67 @@ export default function createTubeRig() {
         1
       )
     );
-    geometry.setAttribute('aCenter', new THREE.BufferAttribute(mesh.center, 4));
     geometry.setIndex(new THREE.BufferAttribute(mesh.index, 1));
     geometry.computeBoundingSphere();
     return geometry;
   }
 
+  function dropMoving() {
+    if (!moving) return;
+    stage.remove(moving.mesh);
+    moving.mesh.geometry.dispose();
+    moving = null;
+  }
+
+  function setFlow(flow) {
+    const { mesh, sampleOf: samples } = moving;
+    const out = new Float32Array(samples.length * 4);
+    samples.forEach((sample, v) => {
+      out.set(flow.subarray(sample * 4, sample * 4 + 4), v * 4);
+    });
+    mesh.geometry.setAttribute('tubeFlow', new THREE.BufferAttribute(out, 4));
+  }
+
+  function layMoving(config) {
+    dropMoving();
+    const { field, tubes } = current;
+    const built = current.moving ?? buildMovingTubes(field, tubes, config);
+    current.moving = null;
+    const swept = built.mesh;
+    const geometry = toGeometry(swept);
+    geometry.setAttribute('tubeRing', new THREE.BufferAttribute(swept.ring, 4));
+    geometry.setAttribute(
+      'tubeTangent',
+      new THREE.BufferAttribute(swept.tangent, 3)
+    );
+    const mesh = new THREE.Mesh(geometry, movingMaterial);
+    mesh.castShadow = shadows;
+    mesh.receiveShadow = shadows;
+    mesh.frustumCulled = false;
+    mesh.userData.plot = false;
+    moving = { mesh, sampleOf: swept.sampleOf, stagger: built.stagger };
+    setFlow(built.flow);
+    stage.add(mesh);
+    paintInto(mesh, swept.sampleOf, sampleColors(tubes, field, config));
+  }
+
+  function syncMoving(config) {
+    const drawn = inMotion && body !== null && !current.membrane;
+    if (drawn) {
+      if (!moving) layMoving(config);
+      if (moving.stagger !== config.motionStagger) {
+        setFlow(buildTubeFlow(current.field, current.tubes, config));
+        moving.stagger = config.motionStagger;
+      }
+      place(moving.mesh, config);
+    }
+    if (body) body.visible = !drawn;
+    if (moving) moving.mesh.visible = drawn;
+  }
+
   function dropSkin() {
     if (skin) {
-      group.remove(skin);
+      stage.remove(skin);
       skin.geometry.dispose();
       skin.material.dispose();
       skin = null;
@@ -203,14 +280,10 @@ export default function createTubeRig() {
     skinFinish = null;
   }
 
-  function place(mesh, config) {
-    mesh.scale.setScalar(config.blobCanvasSize / current.tubes.gridSize);
-    mesh.rotation.y = ((config.planeRotation ?? 0) * Math.PI) / 180;
-  }
-
   function clear() {
+    dropMoving();
     if (body) {
-      group.remove(body);
+      stage.remove(body);
       body.geometry.dispose();
       body = null;
     }
@@ -261,7 +334,7 @@ export default function createTubeRig() {
     skin.frustumCulled = false;
     // Its vertices live on the GPU, so a plot reads only its silhouette.
     skin.userData.plot = false;
-    group.add(skin);
+    stage.add(skin);
     skinLevel = level;
     syncEnvMap();
     displayStale = true;
@@ -285,7 +358,7 @@ export default function createTubeRig() {
       mesh.castShadow = shadows;
       mesh.receiveShadow = shadows;
       mesh.frustumCulled = false;
-      group.add(mesh);
+      stage.add(mesh);
     });
     paint(config);
     colorKey = keyOf(config, COLOR_KEYS);
@@ -313,9 +386,17 @@ export default function createTubeRig() {
     group,
 
     // `mesh` is buildTubeMesh's output when a worker already swept it;
-    // `membrane` is buildMembrane's when the lanes are a skin.
-    setTubes({ config, field, membrane = null, mesh = null, tubes }) {
-      current = { field, membrane, tubes };
+    // `membrane` is buildMembrane's when the lanes are a skin; `moving` is
+    // buildMovingTubes' if it is already at hand.
+    setTubes({
+      config,
+      field,
+      membrane = null,
+      mesh = null,
+      moving: ready = null,
+      tubes,
+    }) {
+      current = { field, membrane, moving: ready, tubes };
       const swept =
         tubes.chains.length > 0 ? (mesh ?? buildTubeMesh(tubes, config)) : null;
       rebuild(config, swept);
@@ -333,20 +414,21 @@ export default function createTubeRig() {
       dressSkin(config);
       const scale = config.blobCanvasSize / current.tubes.gridSize;
       meshes().forEach((mesh) => place(mesh, config));
+      syncMoving(config);
       uniforms.roughness.value = config.roughness;
       uniforms.metalness.value = config.metalness;
       uniforms.clearcoat.value = config.clearcoat;
       floor.color.value.set(config.floorColor);
-      floorMesh.visible = config.floorEnabled;
+      floorMesh.visible = withFloor && config.floorEnabled;
       floorMesh.position.y = lowest * scale - config.floorGap;
-      floorMesh.scale.setScalar(reach * scale * 4);
+      floorMesh.scale.setScalar(reach * scale * 24);
     },
 
     // What a plot draws: the tube meshes (for depth, albedo and edges) and
     // each chain's centre line in world space, lifted by its half-height
     // toward `eye` so it rides the tube's near surface.
     plotParts(eye) {
-      const parts = meshes();
+      const parts = [body, skin].filter(Boolean);
       const placed = body ?? skin;
       if (!placed || !current) return { lines: [], meshes: parts };
       placed.updateWorldMatrix(true, false);
@@ -381,9 +463,15 @@ export default function createTubeRig() {
       return { lines, meshes: parts };
     },
 
-    // 0 (nothing) to just past 1 (fully grown); 2 is the resting value.
-    setGrowth(value) {
-      uniforms.growth.value = value;
+    // A moment of @modules/trucheterie3d's snakeStateAt, with the glide's
+    // offset over the floor, or null for the field at rest. A membrane has no
+    // strokes to draw, so it only glides.
+    setMotion(config, state, [x, z] = [0, 0]) {
+      const was = inMotion;
+      inMotion = state !== null;
+      stage.position.set(x, 0, z);
+      if (inMotion) setRevealState(uniforms.motion, state);
+      if (current && inMotion !== was) syncMoving(config);
     },
 
     // A drifting palette: lane colours re-solved at a moving phase, the
@@ -445,6 +533,7 @@ export default function createTubeRig() {
     dispose() {
       clear();
       material.dispose();
+      movingMaterial.dispose();
       uniforms.painting.dispose();
       floorMesh.geometry.dispose();
       floor.material.dispose();

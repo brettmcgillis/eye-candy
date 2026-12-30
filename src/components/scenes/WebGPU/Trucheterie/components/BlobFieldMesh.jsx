@@ -8,7 +8,11 @@ import React, {
 
 import * as THREE from 'three/webgpu';
 
-import { fieldFromConfig } from '@modules/trucheterieBlob';
+import {
+  fieldFromConfig,
+  hasLaneFlow,
+  planLaneFlow,
+} from '@modules/trucheterieBlob';
 import {
   applyFieldToMesh,
   createBlobMaterial,
@@ -17,6 +21,7 @@ import {
   disposeLaneTextures,
   fillLaneTextures,
   penGeometry,
+  setFlowPlan,
   syncBlobUniforms,
 } from '@modules/trucheterieBlobRender';
 
@@ -25,7 +30,9 @@ import {
 // or uniforms with the square/triangular grids. The mesh/material assembly
 // below is shared with the headless TrucheterieCLI renderer through
 // @modules/trucheterieBlobRender — see docs/flora-pipeline.md.
-function BlobFieldMesh({ config }) {
+// `motion` (createFlowUniforms) draws the field mid-reveal instead: whoever
+// passes it drives those uniforms. `onField` reports the seed whose field is on the mesh.
+function BlobFieldMesh({ config, motion = null, onField = null, uniforms }) {
   const {
     bgColor,
     blobCanvasSize,
@@ -44,6 +51,7 @@ function BlobFieldMesh({ config }) {
     blobMeatballs,
     blobMonoColor,
     blobMonochrome,
+    blobMotionStagger,
     blobOneFill,
     blobPathsPerUnit,
     blobSeed,
@@ -143,7 +151,7 @@ function BlobFieldMesh({ config }) {
     ]
   );
 
-  const uniformsRef = useRef(null);
+  const uniformsRef = useRef(uniforms ?? null);
   if (!uniformsRef.current) {
     uniformsRef.current = createBlobUniforms(strokeColor);
   }
@@ -157,11 +165,24 @@ function BlobFieldMesh({ config }) {
     });
   }, [blobCanvasSize, config, field, laneInfo]);
 
+  const flows = hasLaneFlow(field);
   const material = useMemo(
-    () => createBlobMaterial(uniformsRef.current, laneTextures),
-    [laneTextures]
+    () =>
+      createBlobMaterial(uniformsRef.current, laneTextures, motion, { flows }),
+    [flows, laneTextures, motion]
   );
   useEffect(() => () => material.dispose(), [material]);
+
+  useLayoutEffect(() => {
+    if (!motion || !flows) return;
+    setFlowPlan(
+      motion,
+      planLaneFlow(field, {
+        pathDiv: blobPathsPerUnit,
+        stagger: blobMotionStagger,
+      })
+    );
+  }, [blobMotionStagger, blobPathsPerUnit, field, flows, motion]);
 
   useLayoutEffect(() => {
     const mesh = meshRef.current;
@@ -173,6 +194,10 @@ function BlobFieldMesh({ config }) {
     );
     applyFieldToMesh(mesh, field, quadMargin);
   }, [blobPathsPerUnit, field]);
+
+  useEffect(() => {
+    onField?.(blobSeed);
+  }, [blobSeed, field, onField]);
 
   return (
     <instancedMesh

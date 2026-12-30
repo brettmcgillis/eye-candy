@@ -4,9 +4,13 @@ import { Color } from 'three';
 import { float, fract, smoothstep, uniform, uv } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 
+import { useSurface } from './surfaceContext';
+
 const SIZE = [1.1, 1.4];
 
 function Window({ position, rotation, lit, color }) {
+  const darkMetal = useSurface('darkMetal');
+  const concrete = useSurface('concrete');
   const glass = useMemo(() => {
     if (!lit) {
       return new THREE.MeshStandardNodeMaterial({
@@ -27,13 +31,15 @@ function Window({ position, rotation, lit, color }) {
 
   return (
     <group position={position} rotation={rotation}>
-      <mesh position={[0, 0, 0.02]}>
+      <mesh position={[0, 0, 0.02]} material={darkMetal}>
         <boxGeometry args={[SIZE[0] + 0.16, SIZE[1] + 0.16, 0.04]} />
-        <meshStandardMaterial color="#2a2522" roughness={0.9} />
       </mesh>
-      <mesh position={[0, -SIZE[1] / 2 - 0.1, 0.07]} castShadow>
+      <mesh
+        position={[0, -SIZE[1] / 2 - 0.1, 0.07]}
+        material={concrete}
+        castShadow
+      >
         <boxGeometry args={[SIZE[0] + 0.3, 0.07, 0.14]} />
-        <meshStandardMaterial color="#55514c" roughness={0.95} />
       </mesh>
       <mesh position={[0, 0, 0.045]} material={glass}>
         <planeGeometry args={SIZE} />

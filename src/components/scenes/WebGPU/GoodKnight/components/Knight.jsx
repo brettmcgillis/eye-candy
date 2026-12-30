@@ -18,6 +18,9 @@ import Interaction from './Interaction';
 function Knight({
   apiRef,
   clickAction,
+  tableau,
+  ivy,
+  phase,
   grabFollow,
   gripGuardOffset,
   gripPalmOffset,
@@ -40,7 +43,7 @@ function Knight({
   swordSpread,
   swordWidth,
 }) {
-  const { beltSword, bones, rig, scene, torsoTargets } = useKnightRig();
+  const { beltSword, bones, grip, rig, scene, torsoTargets } = useKnightRig();
   const blades = useSwordPackBlades();
   const impalementsRef = useRef(null);
 
@@ -58,16 +61,18 @@ function Knight({
 
   const gripWorld = useMemo(
     () =>
-      gripMatrix(bones, 'R', {
+      gripMatrix(grip, {
+        reverse: pose === 'vigil',
         guardOffset: gripGuardOffset,
         palmOffset: gripPalmOffset,
       }),
-    [bones, gripGuardOffset, gripPalmOffset]
+    [grip, gripGuardOffset, gripPalmOffset, pose]
   );
 
   const placement = useMemo(
     () => ({
       count: swordCount,
+      fan: tableau,
       heightMax: swordHeightMax,
       heightMin: swordHeightMin,
       pierceMax: swordPierceMax,
@@ -80,6 +85,7 @@ function Knight({
     }),
     [
       pose,
+      tableau,
       swordCount,
       swordHeightMax,
       swordHeightMin,
@@ -100,8 +106,10 @@ function Knight({
     [stabImpulse, swordPierceMax, swordPierceMin]
   );
 
+  const applied = useRef(null);
   useFrame(() => {
-    if (!ragdoll) return;
+    if (!ragdoll || (ragdoll.pinned && applied.current === generation)) return;
+    applied.current = ragdoll.pinned ? generation : null;
     driveBones(rig, bones, ragdoll.bodies);
     writePressers(pressers, rig, ragdoll.bodies);
   });
@@ -116,6 +124,8 @@ function Knight({
             generation={generation}
             impalementsRef={impalementsRef}
             placement={placement}
+            ivy={ivy}
+            phase={phase}
             ragdoll={ragdoll}
             rig={rig}
             swordColliders={swordColliders}

@@ -211,3 +211,49 @@ layout into physics blocks. Presets contain complete literal artwork snapshots;
 the workbench's **Save as scene preset** expands the frozen scene base and the
 generation into a new literal entry. Existing presets never inherit current
 schema defaults (`docs/scene-presets.md`).
+
+### DumpsterFire64
+
+Open `/dumpsterFire?game=64&ig=post&noLeva` for the title screen. The
+game uses a procedural skyline and a separate DOM overlay. The regular
+scene URL opens Free Play with a Games 64 button. Audio cues follow the
+scene mute switch. Best results stay on the device in local storage under
+`dumpsterFire64.<mode id>.<level>` with `main` for modes without difficulty.
+The mode tile shows a medal if any difficulty has earned gold.
+
+Run `node scripts/dumpster-fire-roster.mjs` with GPU access to rebuild
+`components/items.webp` after a model change. It renders 16 angles per
+model at 96 px from the GLBs. Keep the row mapping in `Roster.jsx` in
+sync with the script. CSS steps through the frames, respecting reduced motion.
+
+Free play opens the saved scene. The Games button selects a temporary round
+from `MODES` in the scene's `hooks/useGame.js`. `useGameSetup` supplies the
+round camera and layout without writing to Leva. Each round gets a fresh
+`PhysicsScene`. Returning to Free play restores the selected artwork with
+fresh physics.
+
+- Brick Blaster uses a 24 m wall with 212 blocks. The launcher and roster
+  share the lineup in `utils/difficulties.js`. Easy has 12 heavy bags,
+  Medium has 10 mixed throws, and Hard has eight distinct items including
+  small litter. Gold requires 130, 100 or 70 displaced blocks respectively.
+  `WallScore` counts each brick once and waits 150 steps after the last shot.
+- Clean Up Your Mess and Everything Is Fine share `CleanupGame`. A tap
+  tosses the nearest projected pickup. Cleanup rolls the Default counts
+  through `layoutTrash` each round and marks the last eight items.
+  Survival has 12 slots. The three difficulties use different item pools,
+  initial loads and refill rates. Survive 30, 45 or 60 seconds to win.
+  A full street ends the round once all 12 items land.
+- Trash Trick Shots uses relative pointer drags to set launch velocity.
+  Dots preview gravity and bank angles. Rapier simulates the throw.
+  Bankruptcy and Absolutely Filthy require one or two distinct wall
+  contacts before bin entry. Lid Flip opens the struck lid for the next
+  throw. Taking Out the Trash counts cases falling off the sidewalk across
+  throws. Chain Reaction and Brick by Brick require all the staged objects
+  to enter the bin during one throw. Arsonist lights the fire on a side
+  shot. Each challenge gets a fresh physics world. Gold takes at most
+  14 throws across the seven challenges.
+
+For another mode, add its menu entry and rules to `MODES`, its portrait and
+score display to `TrashBlasterOverlay`, and any new simulation under
+`PhysicsScene`. Keep round data out of artwork presets and CLI generations.
+Check the menu, play and results with `?ig=post&noLeva` in both orientations.

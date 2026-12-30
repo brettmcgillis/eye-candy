@@ -9,7 +9,6 @@ import {
   positionGeometry,
   positionWorld,
   select,
-  smoothstep,
   transformNormalToView,
   uniform,
   vec3,
@@ -21,15 +20,13 @@ import * as THREE from 'three/webgpu';
 import { createPaintState } from '@modules/paintedRender';
 
 import eggIridescence from './iridescence';
-
-// How much of the growth timeline a tube tip takes to round out.
-const TIP = 0.03;
+import { createRevealNodes, createRevealUniforms } from './reveal';
 
 export function createTubeUniforms() {
   return {
     clearcoat: uniform(0.3),
-    growth: uniform(2),
     gridSize: uniform(25),
+    motion: createRevealUniforms(),
     painting: createPaintState(),
     metalness: uniform(0),
     roughness: uniform(0.42),
@@ -49,24 +46,31 @@ function paintedLanes(uniforms, base, point) {
   );
 }
 
-// Vertex colours from the lane palette. Growth collapses every vertex not
-// yet reached onto its centreline point, so a strand extrudes with a
-// tapering tip rather than popping in ring by ring.
-export function createTubeMaterial(uniforms) {
-  const center = attribute('aCenter', 'vec4');
-  const reveal = smoothstep(center.w, center.w.add(TIP), uniforms.growth);
+function dress(material, uniforms) {
+  /* eslint-disable no-param-reassign */
+  material.roughnessNode = uniforms.roughness;
+  material.metalnessNode = uniforms.metalness;
+  material.clearcoatNode = uniforms.clearcoat;
+  material.clearcoatRoughnessNode = uniforms.roughness.mul(0.5);
+  /* eslint-enable no-param-reassign */
+  return material;
+}
+
+// Vertex colours from the lane palette. `moving` draws the tubes as
+// far as their fronts (reveal.js); the still ones keep the cheaper shader.
+export function createTubeMaterial(uniforms, { moving = false } = {}) {
   const material = new THREE.MeshPhysicalNodeMaterial();
-  material.positionNode = mix(center.xyz, positionGeometry, reveal);
+  if (moving) {
+    const { normal, position } = createRevealNodes(uniforms.motion);
+    material.positionNode = position;
+    material.normalNode = transformNormalToView(normal);
+  }
   material.colorNode = paintedLanes(
     uniforms,
     attribute('color', 'vec3'),
     positionGeometry.xz
   );
-  material.roughnessNode = uniforms.roughness;
-  material.metalnessNode = uniforms.metalness;
-  material.clearcoatNode = uniforms.clearcoat;
-  material.clearcoatRoughnessNode = uniforms.roughness.mul(0.5);
-  return material;
+  return dress(material, uniforms);
 }
 
 // 260421_CatenaryCanopy's two looks, foil and matte (its "Foil Material"

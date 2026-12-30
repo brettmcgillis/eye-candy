@@ -1,4 +1,7 @@
+/* eslint-disable camelcase,no-param-reassign */
 import React, { memo, useCallback, useEffect, useMemo } from 'react';
+
+import { mx_noise_float, smoothstep, vec3 } from 'three/tsl';
 
 import {
   Grass as GrassField,
@@ -7,7 +10,15 @@ import {
   setGrassUniforms,
 } from '@elements/Grass';
 
+function patches(material, { worldX, worldZ, data }) {
+  const light = mx_noise_float(vec3(worldX.mul(1.2), 0.2, worldZ.mul(1.2)));
+  const shade = smoothstep(-0.3, 0.38, light).mul(0.7).add(0.22);
+  material.colorNode = material.colorNode.mul(shade).mul(data.y);
+  return material;
+}
 function Grass({
+  phase,
+  tableau,
   avoid,
   count,
   height,
@@ -43,7 +54,17 @@ function Grass({
     windStrength,
   ]);
 
-  const material = useMemo(() => ({ blade: 'straight', pressers }), [pressers]);
+  const material = useMemo(
+    () => ({
+      blade: 'straight',
+      windTime: tableau
+        ? phase.sin().mul(2.5).add(phase.mul(3).sin().mul(0.32))
+        : undefined,
+      pressers,
+      materialTransform: tableau ? patches : null,
+    }),
+    [phase, pressers, tableau]
+  );
 
   const scatter = useCallback(
     (store) =>

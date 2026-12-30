@@ -57,12 +57,21 @@ export {
   familySpan,
   isWeaveCell,
   laneCount,
+  laneEnds,
   laneRadii,
   straightFrame,
   wedgeParam,
 } from './laneChannels';
+export { default as planLaneFlow, FLOW_TEXELS, hasLaneFlow } from './flow';
 export { canvasBounds, default as fieldBounds } from './bounds';
 export { default as renderBlobSvg } from './renderSvg';
+export {
+  glideOffset,
+  glideStep,
+  motionCycleSeconds,
+  motionOptionsOf,
+  motionStateAt,
+} from './motion';
 export { createRng, hashSeed, randomSeed, seedFor } from './rng';
 export {
   IRREGULAR_ROLL_CHANCE,

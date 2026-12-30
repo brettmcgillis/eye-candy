@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 
 import { CuboidCollider, Physics, RigidBody } from '@react-three/rapier';
 
+import useGame from '../hooks/useGame';
 import {
   DECOR_RUG,
   DECOR_RUG_COLLIDER_POSITION,
@@ -13,9 +14,15 @@ import {
   buildSceneItems,
 } from '../utils/sceneData';
 import { getSceneItemKey } from '../utils/sceneUtils';
+import CleanupGame from './CleanupGame';
 import DumpsterBrickWall from './DumpsterBrickWall';
+import HitStars, { emitHitBurst } from './HitStars';
+import LidSlamGame from './LidSlamGame';
 import { DynamicSceneAsset, FixedSceneAsset } from './SceneAssetRigidBody';
+import TowerGame from './TowerGame';
 import TrashBlaster from './TrashBlaster';
+import TrickShots from './TrickShots';
+import WallScore from './WallScore';
 
 const SIDEWALK_COLLIDER_HALF_HEIGHT = 0.25;
 
@@ -136,16 +143,45 @@ const PhysicsScene = React.memo(function PhysicsScene({
   dumpsterConfig,
   generation,
   sidewalkGroundConfig,
+  mode,
   debug = true,
   onTrashCollision,
   shotConfig,
   igniteOnHit,
   onIgnite,
 }) {
+  const paused = useGame(
+    (s) => (s.menu && !s.intro) || s.finished || typeof s.countdown === 'number'
+  );
   const sidewalkCollider = getSidewalkColliderShape(sidewalkGroundConfig);
 
+  const handleCollision = useCallback(
+    (payload) => {
+      onTrashCollision?.(payload);
+      if (!mode) return;
+      const body = payload?.rigidBody;
+      const other = payload?.other?.rigidBody;
+      if (!body || !other) return;
+      const isProjectile =
+        body.userData?.isTrashProjectile || other.userData?.isTrashProjectile;
+      if (!isProjectile) return;
+      const vel = body.linvel();
+      const speedSq = vel.x * vel.x + vel.y * vel.y + vel.z * vel.z;
+      if (speedSq < 18) return;
+      const pos = body.translation();
+      const hitBrick = body.userData?.gameBrick || other.userData?.gameBrick;
+      emitHitBurst(pos.x, pos.y + 0.15, pos.z, {
+        color: hitBrick ? '#ffda39' : '#ff8c42',
+        count: hitBrick ? 7 : 5,
+        speed: hitBrick ? 4.8 : 3.6,
+        rumble: hitBrick,
+      });
+    },
+    [mode, onTrashCollision]
+  );
+
   return (
-    <Physics timeStep={1 / 60} interpolate debug={debug}>
+    <Physics paused={paused} timeStep={1 / 60} interpolate debug={debug}>
       {sidewalkCollider && (
         <RigidBody type="fixed" colliders={false}>
           <CuboidCollider
@@ -153,7 +189,7 @@ const PhysicsScene = React.memo(function PhysicsScene({
             position={sidewalkCollider.position}
             friction={1.4}
             restitution={0.05}
-            onCollisionEnter={onTrashCollision}
+            onCollisionEnter={handleCollision}
           />
         </RigidBody>
       )}
@@ -165,7 +201,7 @@ const PhysicsScene = React.memo(function PhysicsScene({
             position={FLOOR_COLLIDER_POSITION}
             friction={1.4}
             restitution={0.05}
-            onCollisionEnter={onTrashCollision}
+            onCollisionEnter={handleCollision}
           />
         </RigidBody>
       )}
@@ -189,14 +225,38 @@ const PhysicsScene = React.memo(function PhysicsScene({
         brickWallConfig={brickWallConfig}
         dumpsterConfig={dumpsterConfig}
         generation={generation}
-        onTrashCollision={onTrashCollision}
+        onTrashCollision={handleCollision}
         igniteOnHit={igniteOnHit}
         onIgnite={onIgnite}
       />
-      <TrashBlaster
-        shotConfig={shotConfig}
-        onTrashCollision={onTrashCollision}
-      />
+      {mode && <HitStars />}
+      {mode?.lineup && <WallScore />}
+      {mode?.challenges && (
+        <TrickShots
+          challenges={mode.challenges}
+          whoosh={shotConfig.whooshEnabled}
+          onCollision={handleCollision}
+        />
+      )}
+      {mode?.cleanup && (
+        <CleanupGame mode={mode} whoosh={shotConfig.whooshEnabled} />
+      )}
+      {mode?.tower && (
+        <TowerGame
+          mode={mode}
+          whoosh={shotConfig.whooshEnabled}
+          onCollision={handleCollision}
+        />
+      )}
+      {mode?.lids && (
+        <LidSlamGame mode={mode} whoosh={shotConfig.whooshEnabled} />
+      )}
+      {!mode?.cleanup && !mode?.challenges && !mode?.tower && !mode?.lids && (
+        <TrashBlaster
+          shotConfig={shotConfig}
+          onTrashCollision={handleCollision}
+        />
+      )}
     </Physics>
   );
 });

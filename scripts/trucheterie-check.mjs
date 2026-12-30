@@ -1559,6 +1559,89 @@ async function checkSavedDesigns(blob) {
   );
 }
 
+// Where a lane's front leaves off the next must take over at that very moment,
+// or the artwork shows cut square along a cell edge; and a lane that ends
+// underneath another may only be seen there while that one is.
+function checkLaneFlow({
+  FLOW_TEXELS,
+  buildLaneChannels,
+  fieldFromConfig,
+  laneEnds,
+  planLaneFlow,
+  sceneDefaults,
+}) {
+  const pathDiv = 4;
+  const slack = 1e-3;
+  const faults = { cut: [], late: [], stalled: [], uncovered: [] };
+  const looks = [{}, { blobIrregular: true }, { blobStraights: 0.5 }];
+  for (let i = 0; i < 12; i += 1) {
+    looks.forEach((look, l) => {
+      const blobGridSize = [12, 20, 26][(i + l) % 3];
+      const field = fieldFromConfig({
+        ...sceneDefaults(),
+        ...look,
+        blobGridSize,
+        blobPathsPerUnit: pathDiv,
+        blobSeed: `blob-${i}`,
+      });
+      const { channelOf, links, maxLanes, slotStride } = buildLaneChannels(
+        field.cells,
+        pathDiv
+      );
+      const { texels } = planLaneFlow(field, { pathDiv });
+      [0, 1].forEach((way) => {
+        const where = `blob-${i}/${blobGridSize} ${JSON.stringify(look)} ${way ? 'out' : 'in'}`;
+        const base = (id) => (id * FLOW_TEXELS + way * 2) * 4;
+        const at = (node) => texels[base(Math.floor(node / 2)) + (node % 2)];
+        channelOf.forEach((channel, id) => {
+          if (channel < 0) return;
+          const [a, b] = [at(id * 2), at(id * 2 + 1)];
+          if (!(Math.max(a, b) <= 1 + slack)) faults.late.push(where);
+          if (Math.abs(a - b) > texels[base(id) + 2] + slack)
+            faults.stalled.push(where);
+        });
+        links.forEach((other, node) => {
+          if (other >= 0 && Math.abs(at(node) - at(other)) > slack)
+            faults.cut.push(where);
+        });
+        field.cells.forEach(({ cell, connections }, index) => {
+          if (connections.length < 2) return;
+          const [over, under] = connections.map((connection) =>
+            laneEnds(cell, connection, pathDiv)
+          );
+          const top = index * slotStride;
+          under.forEach((ends, j) =>
+            ends.forEach(([x, y], end) => {
+              const node = (top + maxLanes + j) * 2 + end;
+              if (links[node] >= 0) return;
+              over.forEach((covers, k) =>
+                covers.forEach(([cx, cy], coverEnd) => {
+                  if (Math.hypot(cx - x, cy - y) > 1e-3) return;
+                  const lead = at((top + k) * 2 + coverEnd) - at(node);
+                  if ((way ? -lead : lead) > slack)
+                    faults.uncovered.push(where);
+                })
+              );
+            })
+          );
+        });
+      });
+    });
+  }
+  const say = {
+    cut: 'lanes are cut square where they join',
+    late: 'lanes are still moving when the clip ends',
+    stalled: 'lanes are passed over before their front has run them',
+    uncovered: 'lane ends show from under a stroke that is not there',
+  };
+  Object.entries(faults).forEach(([fault, found]) =>
+    check(
+      found.length === 0,
+      `lane flow: ${found.length} ${say[fault]}, first ${found[0]}.`
+    )
+  );
+}
+
 async function main() {
   await checkKernelPurity();
 
@@ -1582,6 +1665,7 @@ async function main() {
   checkTriangles(loaded[BARRELS.blob]);
   checkTriangleReference(loaded[BARRELS.blob], loaded[BARRELS.look]);
   checkTriangleStraightsAndIrregular(loaded[BARRELS.blob]);
+  checkLaneFlow(loaded[BARRELS.blob]);
   await checkSceneForwardsGenerator(loaded[BARRELS.blob]);
   await checkDesignRotation(loaded[BARRELS.blob]);
   await checkSavedDesigns(loaded[BARRELS.blob]);

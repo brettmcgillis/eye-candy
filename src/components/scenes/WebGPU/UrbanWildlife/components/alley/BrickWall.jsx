@@ -3,11 +3,10 @@ import React, { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
 import {
+  BRICK_TILE,
   createBrickMaterial,
   createBrickUniforms,
 } from '../../utils/alley/brickMaterial';
-
-const BRICK = [0.24, 0.075];
 
 function blankTexture() {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -20,9 +19,8 @@ function BrickWall({
   height,
   position,
   rotation,
-  brickColor,
-  brickColor2,
-  mortarColor,
+  maps,
+  tint,
   brickScale,
   grime,
   wetness,
@@ -31,30 +29,19 @@ function BrickWall({
 }) {
   const u = useMemo(createBrickUniforms, []);
   const blank = useMemo(blankTexture, []);
-  const material = useMemo(() => createBrickMaterial(u, blank), [u, blank]);
+  const material = useMemo(
+    () => createBrickMaterial(u, blank, maps),
+    [u, blank, maps]
+  );
 
   useEffect(() => {
     u.size.value.set(width, height);
-    u.brick.value.set(BRICK[0] * brickScale, BRICK[1] * brickScale);
-    u.mortar.value = 0.012 * brickScale;
-    u.brickColor.value.set(brickColor);
-    u.brickColor2.value.set(brickColor2);
-    u.mortarColor.value.set(mortarColor);
+    u.tile.value = BRICK_TILE * brickScale;
+    u.tint.value.set(tint);
     u.grime.value = grime;
     u.wetness.value = wetness;
     u.seed.value = seed;
-  }, [
-    u,
-    width,
-    height,
-    brickScale,
-    brickColor,
-    brickColor2,
-    mortarColor,
-    grime,
-    wetness,
-    seed,
-  ]);
+  }, [u, width, height, brickScale, tint, grime, wetness, seed]);
 
   useEffect(() => {
     material.userData.graffitiNode.value = graffiti?.texture ?? blank;

@@ -1,13 +1,20 @@
 import {
+  GRADIENT_NAMES,
   ROLLABLE_GRADIENT_NAMES,
   hexLuminance,
   hexToHsl,
   hslToHex,
+  pickGradientColorHsl,
   resolvePaletteColors,
+  sampleGradientHsl,
 } from './palette';
 import { RENDER_OPTIONS } from './renderOptions.mjs';
 import createRng, { combineSeed } from './rng';
-import { GROWTH_BASE_RATE, MAX_BUNDLE_COUNT } from './testGenerator';
+import {
+  GROWTH_BASE_RATE,
+  MAX_BUNDLE_COUNT,
+  bundlePaletteT,
+} from './testGenerator';
 
 // Minimum gamma-space luma gap between the background and a palette stop for
 // that stop to read as ink rather than as background.
@@ -288,18 +295,20 @@ function clearedOverrides() {
   return overrides;
 }
 
+// Enabling a bundle's Override folder also hands its Growth Duration to
+// resolveGrowthRate, which then ignores the global Growth Speed for that
+// bundle. Pinning it to the duration the global rate implies keeps an
+// overridden bundle growing in step with its siblings. The control's own
+// 0-15s range still clamps it at very slow Growth Speeds.
+function pinnedGrowthDuration({ growthSpeed, steps }) {
+  return growthSpeed > 0
+    ? snap(steps / (GROWTH_BASE_RATE * growthSpeed), 0.5, 0, 15)
+    : 0;
+}
+
 function rollEmissiveOverrides(rng, { bundleCount, growthSpeed, steps }) {
   const overrides = clearedOverrides();
-
-  // Enabling a bundle's Override folder also hands its Growth Duration to
-  // resolveGrowthRate, which then ignores the global Growth Speed for that
-  // bundle. Pinning it to the duration the global rate implies keeps a
-  // glowing bundle growing in step with its siblings. The control's own
-  // 0-15s range still clamps it at very slow Growth Speeds.
-  const growthDuration =
-    growthSpeed > 0
-      ? snap(steps / (GROWTH_BASE_RATE * growthSpeed), 0.5, 0, 15)
-      : 0;
+  const growthDuration = pinnedGrowthDuration({ growthSpeed, steps });
 
   const available = Array.from({ length: bundleCount }, (unused, i) => i);
   const glowCount = 1 + Math.floor(rng() * Math.max(1, bundleCount / 3));
@@ -316,6 +325,112 @@ function rollEmissiveOverrides(rng, { bundleCount, growthSpeed, steps }) {
     overrides[`bundle${index}GrowthDuration`] = growthDuration;
   }
   return overrides;
+}
+
+// A ground is a background chosen by the caller rather than by the palette —
+// the zoom video picks one per cell from a field so neighbours sit together.
+// The palette then has to work on that ground, and its colours are never
+// altered to make it: only gradients with enough stops that clear the ground
+// by GROUND_MIN_CONTRAST are drawn, and a bundle that would land on a stop
+// the ground swallows is moved, through its own Color Override, to the nearest
+// stop of the same gradient that clears it.
+//
+// Grounded cells draw from the whole gradient library rather than the
+// four-stop-plus subset the plain roll uses. That cut exists for the ink and
+// for exact stops; a lines-only cell sampling along a two-stop ramp gets a
+// smooth spread across its bundles, and the short gradients are where most of
+// the library's saturated colour lives. Exact stops stay limited to the long
+// gradients, where they still mean a palette.
+const GROUND_MIN_CONTRAST = 0.15;
+const GROUND_MIN_CLEAR_RATIO = 0.5;
+// Saturation weighted by how far lightness is from a pale tint or a shadow:
+// 1 for a pure mid-tone hue, 0 for white, black or grey.
+const GROUND_MIN_VIVIDNESS = 0.4;
+const GROUND_EMISSIVE_CHANCE = 0.06;
+
+const clearsGround = (hex, backgroundLuminance) =>
+  Math.abs(hexLuminance(hex) - backgroundLuminance) >= GROUND_MIN_CONTRAST;
+
+function fitsGround(name, backgroundLuminance) {
+  const colors = resolvePaletteColors(name);
+  if (!colors || colors.length === 0) return false;
+  const clear = colors.filter((hex) => clearsGround(hex, backgroundLuminance));
+  if (clear.length < 2) return false;
+  const vividness =
+    clear.reduce((sum, hex) => {
+      const { l, s } = hexToHsl(hex);
+      return sum + s * (1 - Math.abs(l - 0.5) * 2);
+    }, 0) / clear.length;
+  return (
+    clear.length / colors.length >= GROUND_MIN_CLEAR_RATIO &&
+    vividness >= GROUND_MIN_VIVIDNESS
+  );
+}
+
+function rollGroundedStyle(rng, backgroundColor, pinnedPalette) {
+  const backgroundLuminance = hexLuminance(backgroundColor);
+  const fitting = GRADIENT_NAMES.filter((name) =>
+    fitsGround(name, backgroundLuminance)
+  );
+  const palette =
+    pinnedPalette ??
+    pick(rng, fitting.length > 0 ? fitting : ROLLABLE_GRADIENT_NAMES);
+  const colors = resolvePaletteColors(palette);
+  const exact = chance(rng, 0.35);
+  return {
+    backgroundColor,
+    backgroundLuminance,
+    colors,
+    style: {
+      inkColor: hslToHex(hexToHsl(backgroundColor).h, 0.1, 0.12),
+      monochrome: false,
+      palette,
+      paletteExact: exact && colors.length >= 4,
+      paletteShuffleSeed: chance(rng, 0.6)
+        ? Math.floor(rng() * MAX_SEED) + 1
+        : 0,
+    },
+  };
+}
+
+function nearestClearStop(colors, t, backgroundLuminance) {
+  let best = null;
+  let bestDistance = Infinity;
+  colors.forEach((hex, k) => {
+    if (!clearsGround(hex, backgroundLuminance)) return;
+    const distance = Math.abs(k / Math.max(1, colors.length - 1) - t);
+    if (distance < bestDistance) {
+      best = hex;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+function fitToGround(overrides, { bundleCount, colors, ground, style }) {
+  const fitted = { ...overrides };
+  if (!colors) return fitted;
+  for (let i = 0; i < bundleCount; i += 1) {
+    if (!fitted[`bundle${i}ColorOverride`]) {
+      const t = bundlePaletteT(i, bundleCount, style.paletteShuffleSeed);
+      const hsl = style.paletteExact
+        ? pickGradientColorHsl(colors, t)
+        : sampleGradientHsl(colors, t);
+      const sampled = hslToHex(hsl.h, hsl.s, hsl.l);
+      const color = clearsGround(sampled, ground.backgroundLuminance)
+        ? null
+        : nearestClearStop(colors, t, ground.backgroundLuminance);
+      if (color) {
+        if (!fitted[`bundle${i}Override`]) {
+          fitted[`bundle${i}Override`] = true;
+          fitted[`bundle${i}GrowthDuration`] = ground.growthDuration;
+        }
+        fitted[`bundle${i}ColorOverride`] = true;
+        fitted[`bundle${i}Color`] = color;
+      }
+    }
+  }
+  return fitted;
 }
 
 export function randomSeed() {
@@ -379,7 +494,7 @@ function expandBundlePin(pinned) {
 }
 
 export default function rollTestConfig(seed = randomSeed(), options = {}) {
-  const { growthSpeed = 1, pinned = {}, seeds = {} } = options;
+  const { ground = null, growthSpeed = 1, pinned = {}, seeds = {} } = options;
   const { overrides: pinnedOverrides, pins } = expandBundlePin(pinned);
 
   const streamFor = (facet) =>
@@ -388,22 +503,39 @@ export default function rollTestConfig(seed = randomSeed(), options = {}) {
   const structure = rollStructure(streamFor('structure'));
 
   const paletteRng = streamFor('palette');
-  const { backgroundColor, backgroundLuminance, colors, style } = chance(
-    paletteRng,
-    0.35
-  )
-    ? rollMonochromeStyle(paletteRng)
-    : rollPaletteStyle(paletteRng);
+  let rolledStyle;
+  if (ground) {
+    rolledStyle = rollGroundedStyle(
+      paletteRng,
+      ground.backgroundColor,
+      pins.palette
+    );
+  } else if (chance(paletteRng, 0.35)) {
+    rolledStyle = rollMonochromeStyle(paletteRng);
+  } else {
+    rolledStyle = rollPaletteStyle(paletteRng);
+  }
+  const { backgroundColor, backgroundLuminance, colors, style } = rolledStyle;
 
   const hasEmissive =
-    supportsEmissive(colors, backgroundLuminance) && chance(paletteRng, 0.45);
-  const overrides = hasEmissive
-    ? rollEmissiveOverrides(paletteRng, {
-        bundleCount: pins.bundleCount ?? structure.bundleCount,
-        growthSpeed,
-        steps: pins.steps ?? structure.steps,
-      })
+    supportsEmissive(colors, backgroundLuminance) &&
+    chance(paletteRng, ground ? GROUND_EMISSIVE_CHANCE : 0.45);
+  const bundleCount = pins.bundleCount ?? structure.bundleCount;
+  const steps = pins.steps ?? structure.steps;
+  const rolledOverrides = hasEmissive
+    ? rollEmissiveOverrides(paletteRng, { bundleCount, growthSpeed, steps })
     : clearedOverrides();
+  const overrides = ground
+    ? fitToGround(rolledOverrides, {
+        bundleCount,
+        colors,
+        ground: {
+          backgroundLuminance,
+          growthDuration: pinnedGrowthDuration({ growthSpeed, steps }),
+        },
+        style,
+      })
+    : rolledOverrides;
 
   const ink = rollInk(streamFor('ink'), { hasEmissive });
 

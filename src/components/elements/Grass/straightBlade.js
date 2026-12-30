@@ -11,14 +11,18 @@ import {
 
 import capsulePress from './capsulePress';
 
-export default function straightBlade(frame, uniforms, { pressers } = {}) {
+export default function straightBlade(
+  frame,
+  uniforms,
+  { pressers, windTime = time } = {}
+) {
   const { data, offset, rotateY, t, worldX, worldZ } = frame;
   const height = uniforms.bladeHeight.mul(data.y);
   const gust = mx_noise_float(
     vec3(
-      worldX.mul(uniforms.windScale).add(time.mul(uniforms.windSpeed)),
+      worldX.mul(uniforms.windScale).add(windTime.mul(uniforms.windSpeed)),
       worldZ.mul(uniforms.windScale),
-      time.mul(0.1)
+      windTime.mul(0.1)
     )
   )
     .mul(0.5)
@@ -28,7 +32,7 @@ export default function straightBlade(frame, uniforms, { pressers } = {}) {
     .add(0.08)
     .mul(t.mul(t))
     .mul(height);
-  const flutter = time
+  const flutter = windTime
     .mul(3)
     .add(data.x.mul(7))
     .sin()

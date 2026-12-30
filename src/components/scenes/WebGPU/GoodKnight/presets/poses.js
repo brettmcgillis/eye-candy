@@ -59,6 +59,63 @@ POSE_DROPS.kneeling = {
   },
 };
 
+POSE_DROPS.vigil = {
+  label: 'Bowed on one knee',
+  swordSide: 'back',
+  drop: {
+    root: { position: [0, 0.418, -0.07], rotation: [0, 0, 0] },
+    joints: {
+      chest: [24, -5, -4],
+      head: [29, -12, 7],
+      thighL: [-94, 12, 4],
+      shinL: [96, 0, 0],
+      thighR: [10, 4, -4],
+      shinR: [75, 0, 0],
+      upperArmL: [-28, -14, -19],
+      forearmL: [-36, 0, 0],
+      upperArmR: [-64, 5, -11],
+      forearmR: [-54, 2, 34],
+    },
+  },
+};
+POSE_DROPS.meadow = {
+  label: 'At rest in the grass',
+  drop: {
+    root: { position: [0, 0.125, 0], rotation: [-90, 0, 0] },
+    joints: {
+      chest: [-1, -6, 4],
+      head: [-4, -54, -9],
+      upperArmL: [-5, 20, 34],
+      forearmL: [-4, 0, 0],
+      upperArmR: [-91, -67, 75],
+      forearmR: [0, 0, 0],
+      thighL: [-16, 19, 10],
+      shinL: [25, 0, 0],
+      thighR: [-4, -22, -1],
+      shinR: [1, 0, 0],
+    },
+  },
+};
+POSE_DROPS.rest = {
+  label: 'Seated by the stump',
+  stump: { position: [0, 0, -0.49], radius: 0.47, height: 0.59 },
+  drop: {
+    root: { position: [0, 0.095, 0.25], rotation: [-12, 0, 0] },
+    joints: {
+      chest: [-3, 5, 9],
+      head: [40, -25, 15],
+      thighL: [-105, 17, 8],
+      shinL: [58, 0, 0],
+      thighR: [-78, -18, -7],
+      shinR: [6, 0, 0],
+      upperArmL: [2, 12, -11],
+      forearmL: [-17, 0, 0],
+      upperArmR: [4, 9, -28],
+      forearmR: [-1, -37, 38],
+    },
+  },
+};
+
 export const POSES = Object.fromEntries(
   Object.entries(POSE_DROPS).map(([id, pose]) => [
     id,

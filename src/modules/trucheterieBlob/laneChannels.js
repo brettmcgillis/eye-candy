@@ -297,6 +297,26 @@ export const fanFrame = (cell, edge, type = FAN) => {
   };
 };
 
+// Where the two ends of each of a family's lanes lie, in micro-cell units. A
+// closed ring has none, and stripes are straight, so neither is listed.
+export function laneEnds(cell, [type, edge], pathDiv) {
+  if (type === 0 || type === RINGS || type === TRI_STRIPES) return [];
+  const { x, y } = familySector(cell, type, edge, pathDiv);
+  const frame = {
+    1: { span: Math.PI, start: (edge * Math.PI) / 2 },
+    2: { span: Math.PI / 2, start: (edge * Math.PI) / 2 },
+  }[type];
+  const { span, start } =
+    frame ??
+    (type === 3 ? straightFrame(cell, edge) : fanFrame(cell, edge, type));
+  return laneRadii(type, cell.size, pathDiv, edge).map(([inner, outer]) =>
+    [start, start + span].map((angle) => [
+      x + (Math.cos(angle) * (inner + outer)) / 2,
+      y + (Math.sin(angle) * (inner + outer)) / 2,
+    ])
+  );
+}
+
 // Two corner families on opposite corners: each owns two sides outright, so
 // the second can pass under the first instead of stopping against it.
 export function isWeaveCell(connections) {
@@ -773,5 +793,13 @@ export default function buildLaneChannels(
 
   const along = alongChannels({ channelOf, channels, lengthOf, links });
 
-  return { along, channelOf, channels, maxLanes, slotStride };
+  return {
+    along,
+    channelOf,
+    channels,
+    lengthOf,
+    links,
+    maxLanes,
+    slotStride,
+  };
 }

@@ -3,7 +3,7 @@ import React, { memo, useEffect, useRef } from 'react';
 import useStoryStore from '../../hooks/useStoryStore';
 import Cartridge from './Cartridge';
 
-const GAME_URL = `${import.meta.env.BASE_URL}dumpsterFire`;
+const GAME_URL = `${import.meta.env.BASE_URL}dumpsterFire?preset=DumpsterFire64`;
 
 // What turns up in the dumpster out back.
 const FindCard = memo(function FindCard() {

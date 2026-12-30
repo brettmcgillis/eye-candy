@@ -134,6 +134,7 @@ function GrainField({ config }) {
 
   return (
     <GrainWater
+      coverBed
       config={config}
       drift={DRIFT_TRACKS}
       driver={driver}

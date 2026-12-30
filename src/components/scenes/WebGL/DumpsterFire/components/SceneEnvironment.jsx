@@ -5,8 +5,17 @@ import { Environment } from '@react-three/drei';
 import { CameraRig } from '@modules/cameraRig';
 import { SidewalkGround } from '@modules/dumpsterFireRender';
 
+import useGame from '../hooks/useGame';
 import useTrashBlasterStore from '../hooks/useTrashBlasterStore';
 import { BACKGROUND, FOG_RANGE, LIGHTING } from '../utils/sceneData';
+import ArcadeSky from './ArcadeSky';
+import N64Post from './N64Post';
+
+const N64_FOG = Object.freeze({
+  color: '#634b80',
+  near: 12,
+  far: 42,
+});
 
 const DEFAULT_SCENE_ENVIRONMENT = Object.freeze({
   backgroundColor: BACKGROUND,
@@ -33,10 +42,13 @@ export default function SceneEnvironment({
   cameraApiRef = null,
   sceneEnvironment,
   sidewalkGroundConfig,
+  n64Look = false,
 }) {
   const isPointerInteractionActive = useTrashBlasterStore(
     (s) => s.isPointerInteractionActive
   );
+  const arcade = useGame((s) => !!s.mode || s.intro) || n64Look;
+  const playing = useGame((s) => Boolean(s.mode || s.menu));
   const clearTrash = useTrashBlasterStore((s) => s.clearTrash);
   const fireTrash = useTrashBlasterStore((s) => s.fireTrash);
   const config = {
@@ -56,7 +68,7 @@ export default function SceneEnvironment({
       <CameraRig
         actions={{
           action1: fireTrash,
-          action2: clearTrash,
+          action2: playing ? undefined : clearTrash,
         }}
         apiRef={cameraApiRef}
         camera={camera}
@@ -66,21 +78,38 @@ export default function SceneEnvironment({
         shouldBlockPointerLook={shouldBlockPointerLook}
       />
 
-      <color attach="background" args={[config.backgroundColor]} />
-      <fog attach="fog" args={[config.fogColor, fogNear, fogFar]} />
+      {arcade ? (
+        <>
+          <ArcadeSky />
+          <fog attach="fog" args={[N64_FOG.color, N64_FOG.near, N64_FOG.far]} />
+          <hemisphereLight args={['#ffd5a3', '#2b2e63', 0.85]} />
+        </>
+      ) : (
+        <>
+          <color attach="background" args={[config.backgroundColor]} />
+          <fog attach="fog" args={[config.fogColor, fogNear, fogFar]} />
+        </>
+      )}
 
-      <ambientLight intensity={config.ambientIntensity} />
+      <ambientLight intensity={arcade ? 0.35 : config.ambientIntensity} />
       <directionalLight
         position={LIGHTING.directionalPosition}
-        intensity={config.directionalIntensity}
+        color={arcade ? '#fff0d6' : '#ffffff'}
+        intensity={
+          arcade
+            ? Math.max(config.directionalIntensity, 1.35)
+            : config.directionalIntensity
+        }
       />
 
       <SidewalkGround config={sidewalkGroundConfig} />
 
       <Environment
         preset="city"
-        environmentIntensity={config.envMapIntensity}
+        environmentIntensity={arcade ? 0.22 : config.envMapIntensity}
       />
+
+      {arcade && <N64Post />}
     </>
   );
 }

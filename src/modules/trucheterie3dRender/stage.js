@@ -131,8 +131,8 @@ export function createTubeStage({
     load(drawn, { settle = true } = {}) {
       current = drawn;
       const { config } = drawn;
+      rig.setMotion(config, null);
       rig.setTubes(drawn);
-      rig.setGrowth(2);
       if (settle && rig.hasMembrane) {
         const frames = Math.ceil(SETTLE_SECONDS / config.membraneMaxDelta);
         for (let f = 0; f < frames; f += 1) {
@@ -161,7 +161,7 @@ export function createTubeStage({
     stepMembrane: (seconds, target) =>
       rig.stepMembrane(renderer, seconds, current.config, target),
 
-    setGrowth: (value) => rig.setGrowth(value),
+    setMotion: (state, offset) => rig.setMotion(current.config, state, offset),
     setPalettePhase: (phase) => rig.setPalettePhase(current.config, phase),
 
     capture(view) {

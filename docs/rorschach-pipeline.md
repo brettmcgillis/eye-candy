@@ -134,6 +134,214 @@ preset, resolved first seed, sequence position, and render options needed to
 regenerate the video. The workbench enables this by default through **Keep
 final images**.
 
+## Zoom videos
+
+The `zoom` mode grows one test full-frame, then pulls back to show it was the
+centre cell of a grid, `--zoomLevels` times, multiplying the cells across by
+`--zoomFactor` each time. After that it pans across an endless grid and pulls
+back again before fading out. Every cell is its own roll. Its seed is
+`seedAt(first, cellIndex(i, j))`, so no structure repeats and the field never
+runs out. `--zoomHero` takes a preset or `props.json` for the centre cell; with
+no hero the centre cell is rolled too. The choreography lives in
+`scripts/lib/rorschachZoom.mjs` and every timing is a `zoom*` option.
+
+```sh
+npm run rorschach:video -- \
+  --mode zoom \
+  --zoomHero output/rorschach-zoom/hero-012.json \
+  --flattenEnabled \
+  --width 1440 --height 2560 --pixelRatio 1 --ig post \
+  --out output/rorschach-zoom/zoom.mp4
+```
+
+**The hero keeps its own look.** The centre cell renders with its preset's
+bloom and flatten settings, and every other cell uses the run's options. 012's
+bloom of 1.72 is right for 012, but on the rest of the wall it blows the
+brighter cells out to white.
+
+**Neighbours share a ground (`--zoomGround field`, the default).** A plain roll
+puts each background on whichever side of the luma range its palette leaves
+empty, so adjacent cells flip between near-white and near-black and the wall
+reads as a checkerboard. It also rolls monochrome 35% of the time. In field
+mode, `groundAt` draws each cell's background from a smooth field over the
+grid. The field changes over about four cells, with a little per-cell jitter
+so the cells stay distinct. Hue and saturation drift through the field, and
+lightness is banded across its whole range: deep darks, coloured mid-tones
+and pale grounds, each in regions several cells wide. An earlier version kept
+every ground near-black. Only a palette's light stops can clear a near-black
+ground, so the wall read as pinks and yellows on black, whatever the palettes
+were. The cell is then rolled with
+`rollTestConfig(seed, { ground })`, which:
+
+- never rolls monochrome, and makes emissive rare (6% where the base roll
+  uses 45%). On a dark ground with saturated palettes, nearly every cell
+  qualifies for glow, so the base rate lit up a large share of the wall;
+- draws from the whole gradient library, not the four-stop-plus subset, but
+  only gradients that fit the ground: at least two stops, and at least half
+  of them, must clear the ground by 0.15 luma. Those clearing stops must
+  also be vivid on average, meaning saturated and mid-tone rather than pale
+  tints. It picks freely among the gradients that fit. Matching the palette's
+  hue to the ground's was tried and dropped: it collapsed each region onto
+  a handful of palettes;
+- never alters a colour. A bundle whose colour the ground would swallow is
+  moved to the nearest stop of the same gradient that clears it. The move is
+  written as that bundle's Color Override, so the config is still a valid
+  scene preset.
+
+An earlier version forced contrast by flooring saturation and lifting
+lightness. It cleared the ground, but every palette came out as the same
+candy pastels, and none of the gradients looked like themselves.
+
+The field is anchored to the hero's background. Near the centre, each ground
+is pulled toward the hero's colour by a Gaussian over distance (reach 1.2
+cells, strength 0.85, so it is felt in the hero's ring and fades out by the
+next one). That way a mid-grey hero like 012 fades out into the
+dark field instead of sitting as a grey hole in it.
+
+`--zoomGround rolled` gives the plain per-cell roll instead.
+
+Use an odd factor. It keeps the hero dead centre at every level, and the holds
+land exactly on a size tier.
+
+**It is cell-major, not frame-major.** Building a test takes about a second.
+Switching the capturer to a different test takes about 150ms, and re-rendering
+the same test takes about 20ms. A frame of a 27-across grid holds hundreds of
+cells, so rendering frame by frame would switch tests hundreds of times per
+frame. The mode plans every frame first, then builds each cell once and renders
+every tile it will need to a temporary directory. A tile is one size tier and
+one growth step. The frames are then composited from those tiles.
+
+- **Tiers are `height / √factor^k`.** A cell between two tiers is a blend of
+  both, weighted by where its on-screen size falls between them. Line weight
+  is one tier pixel, so snapping to the nearer tier would pop the lines'
+  brightness every time a cell crossed a boundary.
+- **Growth is quantised per tier**, to about one step per six tier pixels. A
+  31px cell does not need 150 distinct growth frames.
+- **A cell starts growing the first frame it is visible.** That one rule
+  produces the outward wave during each zoom and the growth at the edges
+  during the pan.
+
+At the default 44s timeline the plan is about 1,070 cells. Most of the run
+time is spent building those tests, so it barely depends on resolution. At
+1170×2532 the tiles take about 11GB of temporary disk, which is deleted when
+the run ends.
+
+`--zoomTiles DIR` keeps the tiles in `DIR` instead and reuses any tile already
+there at the right size, so a run that was killed resumes where it stopped.
+Two full renders were killed partway through their tiles, each at about 3GB
+resident. The stage made a new scene pass, bloom pass and render pipeline for
+every test and never disposed them. Each one owns GPU render targets sized to
+the frame, and under Dawn on a Mac that memory is the process's own: about
+30MB leaked per test switch at 480×854. They are now disposed with the
+session. Over 120 switches memory now peaks near 1.5GB and settles back to
+0.5GB; before, it reached 4GB and kept climbing. The run logs memory use every
+100 cells.
+
+### Mosaic ending
+
+`--zoomMosaic PRESET|FILE` ends the video on a mosaic of that preset instead
+of an endless wall:
+
+```bash
+node scripts/rorschach-video.mjs --mode zoom \
+  --zoomHero output/rorschach-zoom/hero-012.json \
+  --zoomMosaic output/rorschach-zoom/hero-012.json \
+  --flattenEnabled --width 1440 --height 2560 --pixelRatio 1 --ig post \
+  --zoomPan 10 --zoomPullback 8 --zoomPullbackAcross 48 --zoomMosaicHold 4
+```
+
+- The pan brakes to a stop over the pull-back, so the camera settles. Then it
+  holds for `--zoomMosaicHold` seconds before the fade.
+- The preset is grown, rendered once, and resampled into the cells of that
+  settled view. Each cell takes the mean colour under it as its **background**.
+  Its structure and palette still roll as usual, so every cell is still a
+  different test. Cells the settled view never covers fall back to the field.
+- Backgrounds alone do not make the mosaic read. A small cell's colour is set
+  by its bright lines, so the first attempt ended on confetti with a faint red
+  patch. While the cells shrink through the pull-back, each tile is mixed
+  toward its mosaic colour. The mix is zero at the last hold's cell size and
+  60% (`MOSAIC_PULL`) at the mosaic's, which is the photomosaic tint. The big
+  early cells are untouched.
+- `--zoomPullbackAcross` is the mosaic's resolution. 012 is a blur at 27
+  across, recognisable at 36 and clear at 48. The cost is the cell count: 48
+  across is 2,401 cells and about 66,000 tiles, roughly twice the plain
+  ending.
+- Every cell the video shows lies inside the settled view, so the mosaic
+  sets every background, the 3×3 and 9×9 holds included. With 012 that means
+  mostly grey grounds early, because grey is most of 012.
+
+## Zoom score
+
+`npm run rorschach:score` scores a zoom video from its own plan. The scene
+loops the same track (`public/audio/rorschach.mp3`) behind the audio toggle, so
+the site sounds like the video.
+
+```bash
+npm run rorschach:score -- --sidecar output/rorschach-zoom/rorschach-zoom-mosaic.json \
+  --video output/rorschach-zoom/rorschach-zoom-mosaic-nofade.mp4 --length 42
+cp output/rorschach-zoom/rorschach-score.mp3 public/audio/rorschach.mp3
+```
+
+It reads the video's sidecar, not the frames. `planZoom`
+(`scripts/lib/rorschachZoom.mjs`) replans the render without the GPU, and the
+sidecar's presets line up with the plan's cells one for one. So the score
+lands on the exact frame each cell appears, and a re-render's score never
+needs the tiles.
+
+- **Four chords, three times over** (`CHORDS`): Bb, F, C, Dm (VI, III, VII,
+  i in D minor), one bar each, so the last bar under the mosaic is the home
+  chord and the loop restarts on Bb. The voicings are open and voice-led:
+  above the bass no voice moves more than a whole step between chords. Each
+  bar holds its chord while one voice slides. On the outer passes the 3rd
+  dips to the 2 (to the 4 on C) on beat 2 and returns on beat 3. On the
+  middle pass one voice steps to the 6 on beat 3. A moving voice always
+  keeps at least a 4th from its neighbours, so a slide never makes a second.
+  At the barline every voice glides to the next voicing. A voice moving more
+  than a whole step, which in practice means the bass, jumps at the glide's
+  midpoint instead of smearing through the notes between. `createHarmony`
+  gives every voice's fractional pitch at any moment.
+- **The pad plays those five voices.** Each is two detuned saws through a
+  slowly breathing two-pole low-pass. It swells in with the hero, lifts on
+  the last chord and dies away.
+- **A note per cell, the frame it first appears.** It plays a tone of the
+  bar's triad that the pad holds both now and a glide from now
+  (`harmony.playable`), and never within a whole step of a suspended or
+  lifted pad tone. When two chords share no tone, the note waits for the
+  glide to land. It lets go (`harmony.releaseAt`, 0.25s) at the first pad
+  change that drops its pitch class or lands a colour tone beside it. The
+  hue of its drawn bundles (`computeStyles`, overrides included) picks among
+  the allowed tones. Its size on screen picks the register: low for the 3×3
+  cells, higher for the pull-back's tiny ones, capped near C6. Stereo
+  position is where on screen it appears, and decay follows its size. The FM
+  is kept soft; a glowing bundle rings as a bell. Notes within half a second
+  of each other are turned down by `crowd^0.42`, so density still builds but
+  the pull-back's thousands of cells do not swamp the mix.
+- **The hero** opens with one note per bundle, spread over its growth. On the
+  mosaic's last bar a bell arpeggio plays its chord.
+- **It loops.** The mosaic chord dies away over the last 2.6s. The reverb tail
+  past `--length` is folded back onto the start, so the scene's loop has no
+  seam. Pass the video's length without the fade when the fade was cut.
+
+The first version was in D major pentatonic with bright FM and read as far
+too shiny. A twelve-bar minor progression with maj7#11 and sus4/9 colours
+followed; it was too dissonant, and the noise whooshes on each zoom-out were
+cut with it. Keep the harmony to plain triads and single-voice slides. The next pass still clashed. Close voicings
+turned each suspension into a low second, the bass glided up to a 5th through
+every semitone, and cell notes rang on across the next chord. A note struck
+as a barline glide began picked from the outgoing chord, and the release
+check skipped glides already under way. Audit it the way this was fixed:
+sample every 20ms, and count ringing notes a half step from a *settled* pad
+voice. Rounding a voice mid-glide reports the slide itself as a clash. That
+audit went from about 13,000 half-step hits to 250, all at glide edges, and
+whole-step crowding from about 22,000 to 89.
+
+Mix levels were set by measuring each layer (`renderScore`'s `layers`), not
+by ear. Treat them as a starting point. The first pass had the hero
+arpeggio 14 dB over the cells, an inaudible pad, and a finale silenced by a
+seconds-vs-samples bug. A log-frequency spectrogram also smears the pad's
+73–123Hz notes into what looks like sub-bass; measure the band (below 45Hz
+it is −59 dB) before chasing it.
+
 ## Video metadata
 
 Every successful video render writes a JSON sidecar beside the MP4 using the

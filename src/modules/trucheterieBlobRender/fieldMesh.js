@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { createPaintState } from '@modules/paintedRender';
 
 import buildBlobColorNode from './blobShader';
+import { ringGrowth } from './growth';
 
 // TurtleToy's pen is a fixed 0.25 units on its 200-unit canvas. Expressed in
 // micro-cell units that reduces to a function of gridSize alone, so the line
@@ -70,12 +71,25 @@ export function createBlobUniforms(strokeColor) {
   };
 }
 
-export function createBlobMaterial(uniforms, laneTextures) {
+// `motion` (./flow.js) builds the moving variant; the still artwork keeps its
+// own, cheaper shader. `flows` is whether the field has a lane flow to play: one
+// without draws its rings outward on the same clock.
+export function createBlobMaterial(
+  uniforms,
+  laneTextures,
+  motion = null,
+  { flows = true } = {}
+) {
   const material = new THREE.MeshBasicNodeMaterial();
   material.addEventListener('dispose', () => uniforms.painting.dispose());
   material.transparent = true;
   material.depthWrite = false;
-  material.colorNode = buildBlobColorNode({ ...uniforms, laneTextures });
+  material.colorNode = buildBlobColorNode({
+    ...uniforms,
+    growthU: motion && !flows ? ringGrowth(motion) : uniforms.growthU,
+    laneTextures,
+    motion: flows ? motion : null,
+  });
   return material;
 }
 

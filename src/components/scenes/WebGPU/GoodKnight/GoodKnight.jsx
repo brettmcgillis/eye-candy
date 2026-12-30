@@ -9,20 +9,28 @@ import { LightingRig } from '@modules/lightingRig';
 import Grass from './components/Grass';
 import Ground from './components/Ground';
 import Knight from './components/Knight';
+import Meadow from './components/Meadow';
+import Oak from './components/Oak';
+import Reflections from './components/Reflections';
 import Stump from './components/Stump';
 import useSceneControls from './hooks/useSceneControls';
+import useStory from './hooks/useStory';
 import { POSES } from './presets/poses';
 import { createPressers } from './utils/press';
 
+const OAK = { position: [0, 0, -1.45], radius: 0.43 };
 const NO_AVOID = [];
 
 // A knight run through by every sword in the armory, left where he fell.
 // The corpse is a Rapier ragdoll placed in a baked pose: click to grab and
 // throw him, or switch Click To to Stab and add to the collection.
-export default function GoodKnight() {
+function GoodKnight() {
   const config = useSceneControls();
+  const phase = useStory(config);
+  const tableau = config.mood !== 'original';
   const pressers = useMemo(createPressers, []);
-  const { stump } = POSES[config.pose];
+  const stump = POSES[config.pose].stump ?? (config.tree ? OAK : null);
+  const Trunk = config.tree ? Oak : Stump;
 
   useSceneBackdrop({
     color: config.skyColor,
@@ -46,21 +54,32 @@ export default function GoodKnight() {
 
   return (
     <>
-      <CameraRig camera={config.camera} />
+      <CameraRig apiRef={config.cameraApiRef} camera={config.camera} />
+      {tableau && (
+        <Meadow phase={phase} mood={config.mood} sky={config.skyColor} />
+      )}
+      {tableau && <Reflections mood={config.mood} />}
       <LightingRig lighting={config.lighting} />
 
       <Physics timeStep={1 / 60} debug={config.physicsDebug}>
-        <Ground color={config.groundColor} radius={config.groundRadius} />
+        <Ground
+          color={config.groundColor}
+          radius={tableau ? 24 : config.groundRadius}
+        />
         {stump && (
-          <Stump
+          <Trunk
             barkColor={config.stumpBarkColor}
             height={stump.height}
             position={stump.position}
             radius={stump.radius}
             woodColor={config.stumpWoodColor}
+            weathered={tableau}
           />
         )}
         <Knight
+          tableau={tableau}
+          ivy={config.ivy}
+          phase={phase}
           apiRef={config.knightApiRef}
           clickAction={config.clickAction}
           grabFollow={config.grabFollow}
@@ -88,6 +107,8 @@ export default function GoodKnight() {
       </Physics>
 
       <Grass
+        phase={phase}
+        tableau={tableau}
         avoid={avoid}
         count={config.grassCount}
         height={config.grassHeight}
@@ -103,3 +124,5 @@ export default function GoodKnight() {
     </>
   );
 }
+
+export default React.memo(GoodKnight);

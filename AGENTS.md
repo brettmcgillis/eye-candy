@@ -399,6 +399,15 @@ the current scene folder go through path aliases (`@elements`, `@modules`,
   CLIs and PaperCutsCLI with its Live tab. Run `npm run paper-cuts:check`
   after changing any of them.
 
+## Required reading before touching Evolution
+
+- **`docs/evolution-pipeline.md`** — the algovivo-derived soft-body kernel
+  `@modules/evolution` (tet physics, body plans, mlp/muscle brains, reach and
+  soccer tasks, OpenAI-ES), which constants deviate from algovivo and why,
+  training brains with `npm run evolution:train`, and headless stills with
+  `npm run evolution:still`. Physics constant changes invalidate every
+  shipped brain: retrain them.
+
 ## Orientation
 
 - Scenes: `src/components/scenes/<Renderer>/<SceneName>/` (`WebGL | WebGPU |
@@ -452,7 +461,11 @@ directly from the local three.js checkout:
   New controls require explicit compatibility values for existing presets;
   intentional new looks get new preset names. Run `npm run presets:check`.
 - The human developer owns the dev server — do not start, kill, or restart it.
-- No unit tests; rely on the live dev server and human-in-the-loop visual checks.
+- No unit tests; the user gives final visual approval on the live dev server.
+- **To iterate on a scene's visuals, render stills and clips headlessly**
+  rather than taking over or debugging in the browser. Reuse a harness if one
+  exists; you may build one, or generalise another scene's into a site-wide
+  one. See `docs/scene-conventions.md` §18.
 - Lint/format are enforced: `npm run lint:fix`, `npm run format:fix`.
 - A scene's `todo.md` is **read-only unless the user explicitly asks you to
   update it** — don't add sections logging what you built, and don't touch its

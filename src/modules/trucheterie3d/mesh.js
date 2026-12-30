@@ -9,6 +9,8 @@ const BEAD_RINGS = 8;
 const MAX_TURN = 0.05;
 const MAX_TAPER = 0.04;
 const MAX_RUN = 8;
+// How far apart a moving tube's rings may be, against its radius.
+const DOME_STEP = 0.35;
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -19,9 +21,10 @@ const cross = (a, b) => [
   a[0] * b[1] - a[1] * b[0],
 ];
 const normalize = (v) => {
-  const length = Math.hypot(v[0], v[1], v[2]);
-  return length > 1e-12 ? scale(v, 1 / length) : null;
+  const size = Math.hypot(v[0], v[1], v[2]);
+  return size > 1e-12 ? scale(v, 1 / size) : null;
 };
+const length = (a) => Math.hypot(a[0], a[1], a[2]);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 // Grid units, centred, lying on the ground: grid x → x, grid y → z, height → y.
@@ -45,7 +48,7 @@ function tangents(points, loop) {
   });
 }
 
-function keptIndices(points, frames, colorKey, radii, loop) {
+function keptIndices(points, frames, colorKey, radii, { loop, reach }) {
   const n = points.length;
   const kept = [0];
   for (let k = 1; k < n - 1; k += 1) {
@@ -55,8 +58,10 @@ function keptIndices(points, frames, colorKey, radii, loop) {
       turn > MAX_TURN ||
       Math.abs(radii[k] - radii[last]) > radii[last] * MAX_TAPER ||
       k - last >= MAX_RUN ||
+      length(sub(points[k], points[last])) > reach ||
       colorKey(k) !== colorKey(last)
     ) {
+      if (colorKey(k) !== colorKey(last) && k - 1 > last) kept.push(k - 1);
       kept.push(k);
     }
   }
@@ -75,10 +80,13 @@ function sideOf(tangent, previous) {
 
 // One chain as rings of the profile; an open chain gets a domed cap at each
 // end (the profile shrinking to a point over a quarter turn).
-function chainRings(chain, half, profile, colorKey) {
+function chainRings(chain, half, colorKey, reach) {
   const points = localPoints(chain, half);
   const tangent = tangents(points, chain.loop);
-  const kept = keptIndices(points, tangent, colorKey, chain.radii, chain.loop);
+  const kept = keptIndices(points, tangent, colorKey, chain.radii, {
+    loop: chain.loop,
+    reach,
+  });
   const rings = [];
   let side = null;
   kept.forEach((k) => {
@@ -109,12 +117,13 @@ function beadCount(segments) {
 }
 
 // What a ring may be decimated across: a lane's colour only changes where
-// its cell, slot or lane does (or continuously, in Spectrum).
+// its cell, slot or lane does (or continuously, in Spectrum), and a reveal
+// needs a ring wherever the family does.
 function colorKeyFor(tubes, config) {
   const spectrum = config.blobLaneMode === 'Spectrum' && !config.blobMonochrome;
   return (c, k) => {
     const chain = tubes.chains[c];
-    if (chain.kind === 'wire') return 0;
+    if (chain.kind === 'wire') return `${chain.cell[k]}:${chain.slot[k]}`;
     const key = `${chain.cell[k]}:${chain.slot[k]}:${chain.lane[k]}`;
     return spectrum ? `${key}:${Math.round(chain.u[k] * 8)}` : key;
   };
@@ -132,9 +141,12 @@ export const MESH_KEYS = [
 // (x right, y up, z toward the viewer) — plain typed arrays, so a worker can
 // build it and a future STL export can write the same triangles. `sampleOf`
 // maps each vertex back to its chain sample (offsets in chain order), so a
-// palette change rewrites colours without rebuilding; `center` is the
-// centreline point plus the moment that sample grows in.
-export default function buildTubeMesh(tubes, config) {
+// palette change rewrites colours without rebuilding.
+//
+// `moving` is for the reveal: rings close enough together to round off a tube
+// wherever its front is, each vertex with its `ring` (centre and radius) and
+// `tangent`.
+export default function buildTubeMesh(tubes, config, { moving = false } = {}) {
   const colorKeyOf = colorKeyFor(tubes, config);
   const half = tubes.gridSize / 2;
   const profile = profileRing(config);
@@ -146,7 +158,12 @@ export default function buildTubeMesh(tubes, config) {
     offsets.push(samples);
     samples += chain.points.length / 3;
     if (chain.kind === 'bead') return { count: beadCount(beadSegments) };
-    const out = chainRings(chain, half, profile, (k) => colorKeyOf(c, k));
+    const out = chainRings(
+      chain,
+      half,
+      (k) => colorKeyOf(c, k),
+      moving ? chain.radius * DOME_STEP : Infinity
+    );
     return { ...out, count: countFor(chain, out.rings, ringSize) };
   });
   const total = built.reduce(
@@ -159,17 +176,21 @@ export default function buildTubeMesh(tubes, config) {
 
   const position = new Float32Array(total.vertices * 3);
   const normal = new Float32Array(total.vertices * 3);
-  const center = new Float32Array(total.vertices * 4);
   const sampleOf = new Uint32Array(total.vertices);
+  const ringOf = moving ? new Float32Array(total.vertices * 4) : null;
+  const tangent = moving ? new Float32Array(total.vertices * 3) : null;
   const index = new Uint32Array(total.indices);
   let v = 0;
   let t = 0;
 
-  const vertex = (p, n, c, grow, sample) => {
+  const vertex = (p, n, sample, center, radius, along = UP) => {
     position.set(p, v * 3);
     normal.set(normalize(n) ?? UP, v * 3);
-    center.set([c[0], c[1], c[2], grow], v * 4);
     sampleOf[v] = sample;
+    if (moving) {
+      ringOf.set([...center, radius], v * 4);
+      tangent.set(along, v * 3);
+    }
     v += 1;
     return v - 1;
   };
@@ -202,7 +223,7 @@ export default function buildTubeMesh(tubes, config) {
             Math.cos(phi),
             Math.sin(phi) * Math.sin(theta),
           ];
-          vertex(add(p, scale(n, chain.radius)), n, p, chain.grow[0], base);
+          vertex(add(p, scale(n, chain.radius)), n, base, p, chain.radius);
         }
       }
       for (let lat = 0; lat < BEAD_RINGS; lat += 1) {
@@ -227,9 +248,10 @@ export default function buildTubeMesh(tubes, config) {
         vertex(
           add(ring.center, offset),
           n,
+          base + ring.k,
           ring.center,
-          chain.grow[ring.k],
-          base + ring.k
+          W,
+          ring.tangent
         );
       });
       return start;
@@ -249,7 +271,6 @@ export default function buildTubeMesh(tubes, config) {
       // foot of a crossing dip) rounds off instead of aiming up or down.
       const level = normalize([ring.tangent[0], 0, ring.tangent[2]]);
       const along = scale(level ?? ring.tangent, direction);
-      const grow = chain.grow[ring.k];
       const W = chain.radii[ring.k];
       let previous = ringStart;
       for (let j = 1; j < CAP_RINGS; j += 1) {
@@ -272,9 +293,10 @@ export default function buildTubeMesh(tubes, config) {
           vertex(
             add(add(ring.center, ahead), offset),
             n,
+            base + ring.k,
             ring.center,
-            grow,
-            base + ring.k
+            W,
+            ring.tangent
           );
         });
         if (direction > 0) stitch(previous, start);
@@ -284,9 +306,10 @@ export default function buildTubeMesh(tubes, config) {
       const tip = vertex(
         add(ring.center, scale(along, W)),
         along,
+        base + ring.k,
         ring.center,
-        grow,
-        base + ring.k
+        W,
+        ring.tangent
       );
       for (let i = 0; i < ringSize; i += 1) {
         const j = (i + 1) % ringSize;
@@ -297,5 +320,5 @@ export default function buildTubeMesh(tubes, config) {
     });
   });
 
-  return { center, index, normal, position, sampleOf, samples };
+  return { index, normal, position, ring: ringOf, sampleOf, samples, tangent };
 }

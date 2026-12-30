@@ -2822,6 +2822,48 @@
       }
     },
     {
+      "files": ["src/modules/evolution/**/*.{js,mjs}"],
+      "rules": {
+        "import/extensions": [
+          "error",
+          "ignorePackages",
+          {
+            "js": "never",
+            "jsx": "never",
+            "mjs": "always"
+          }
+        ],
+        "no-param-reassign": ["error", { "props": false }],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@app",
+                  "@app/*",
+                  "@components",
+                  "@components/*",
+                  "@dev",
+                  "@dev/*",
+                  "**/dev/**",
+                  "**/scenes/**",
+                  "three",
+                  "three/*",
+                  "react",
+                  "react-dom",
+                  "react-*",
+                  "leva",
+                  "@react-three/*"
+                ],
+                "message": "The Evolution kernel is three-free and renderer-agnostic so Node workers and Web Workers run the same files. See docs/evolution-pipeline.md."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/modules/trucheterieBlob/**/*.{js,mjs}"],
       "rules": {
         "no-restricted-imports": [

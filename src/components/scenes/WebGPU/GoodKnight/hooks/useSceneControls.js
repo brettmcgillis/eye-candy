@@ -26,6 +26,7 @@ const CAMERA_FOLDER_PATH = `${SCENE_LABEL}.Camera`;
 const LIGHTING_FOLDER_PATH = `${SCENE_LABEL}.Lighting`;
 
 export default function useSceneControls() {
+  const replayRef = useRef(null);
   const {
     attachSetControls,
     controlsSnapshotRef,
@@ -33,6 +34,7 @@ export default function useSceneControls() {
     presetsFolder,
   } = usePresetsFolder({
     defaultPreset: DEFAULT_PRESET,
+    preparePreset: () => replayRef.current?.(),
     getPresetControls,
     presets: PRESETS,
   });
@@ -56,7 +58,13 @@ export default function useSceneControls() {
 
   const [controls, setControls] = useControls(SCENE_LABEL, () => ({
     Presets: presetsFolder,
-    Camera: folder(cameraControls, { collapsed: true }),
+    Camera: folder(
+      {
+        ...cameraControls,
+        cinematic: { label: 'Cinematic loop', value: p.cinematic },
+      },
+      { collapsed: true }
+    ),
     Lighting: folder(lightingControls, { collapsed: true }),
     Corpse: getCorpseControls(p, knightApiRef),
     Swords: getSwordControls(p),
@@ -67,7 +75,7 @@ export default function useSceneControls() {
   attachSetControls(setControls);
   controlsSnapshotRef.current = { ...controls };
 
-  useMediaRecorder({ fileName: SCENE_LABEL });
+  const recording = useMediaRecorder({ fileName: SCENE_LABEL })?.isRecording;
 
   const cameraControlsKey = useMemo(
     () => getCameraControlsKey(controls),
@@ -88,7 +96,15 @@ export default function useSceneControls() {
   );
 
   return useMemo(
-    () => ({ ...controls, camera, cameraApiRef, knightApiRef, lighting }),
-    [camera, controls, lighting]
+    () => ({
+      ...controls,
+      camera,
+      cameraApiRef,
+      replayRef,
+      recording,
+      knightApiRef,
+      lighting,
+    }),
+    [camera, controls, lighting, recording]
   );
 }

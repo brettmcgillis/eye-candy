@@ -14,6 +14,7 @@ import bedLevels from './bedLevels';
 import BrushPlane from './brush/BrushPlane';
 import { RESHAPE_PAIRS } from './constants';
 import applyDrift from './drift';
+import createBedSurface from './grains/bedSurface';
 import createGrainCompute, { createGrainSeed } from './grains/grainCompute';
 import createGrainMaterial from './grains/grainMaterial';
 import { applyGrainUniforms, buildGrainUniforms } from './grains/grainUniforms';
@@ -40,6 +41,7 @@ const WATER_PUSH = { 'Push Water': 1 };
 // re-running the whole warm-up on every frame of a drag.
 function GrainWater({
   config,
+  coverBed = false,
   drift,
   driver,
   field,
@@ -121,6 +123,8 @@ function GrainWater({
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
     scene.add(mesh);
+    const bed = coverBed && createBedSurface(solver, uniforms, worldSize);
+    if (bed) scene.add(bed);
 
     runtimeRef.current = {
       // What the solver's water was last solved against. The rebake effect
@@ -144,6 +148,11 @@ function GrainWater({
     return () => {
       runtimeRef.current = null;
       scene.remove(mesh);
+      if (bed) {
+        scene.remove(bed);
+        bed.geometry.dispose();
+        bed.material.dispose();
+      }
       geometry.dispose();
       material.dispose();
       solver.dispose();
@@ -151,7 +160,7 @@ function GrainWater({
     // Deliberately narrow: only the things that size a buffer or a kernel.
     // Reshaping the ground is handled by the rebake effect below, and
     // everything a preset switch normally moves is a live uniform.
-  }, [driver, gl, layout.total, resolution, scene, worldSize]);
+  }, [coverBed, driver, gl, layout.total, resolution, scene, worldSize]);
 
   useEffect(() => {
     const runtime = runtimeRef.current;

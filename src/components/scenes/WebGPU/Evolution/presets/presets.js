@@ -177,6 +177,7 @@ const SAVED_BASE = {
   faceOpacity: 0.45,
   lineWidth: 0.028,
   dotSize: 0.04,
+  clayBeings: false,
   showDots: true,
   showFaces: true,
   goalColor: '#e3123b',
@@ -199,6 +200,17 @@ const CROWD_VIEW = {
 };
 
 export const PRESETS = {
+  'Clay Beings': {
+    ...SAVED_BASE,
+    clayBeings: true,
+    showDots: false,
+    faceOpacity: 1,
+    faceColor: '#ee603e',
+    rivalFaceColor: '#5251b7',
+    backgroundColor: '#f6e2c9',
+    floorColor: '#ffeed8',
+    gridColor: '#ead3bc',
+  },
   'First Steps': { ...SAVED_BASE },
   Biped: {
     ...SAVED_BASE,

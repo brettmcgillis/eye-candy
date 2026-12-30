@@ -18,6 +18,8 @@ export {
   showSmoke,
   solidMeshes,
 } from './capture';
+export { default as ClaySet } from './ClaySet';
+export { default as ClayPlume } from './ClayPlume';
 export { CINDERBLOCK_ASSETS, default as useCinderblocks } from './cinderblocks';
 export { default as createStageRoot } from './createStageRoot';
 export { default as DumpsterStage } from './DumpsterStage';

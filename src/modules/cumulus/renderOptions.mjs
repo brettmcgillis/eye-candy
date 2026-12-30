@@ -11,6 +11,7 @@ import createOptionSchema, {
   still,
 } from '../optionSchema/index.mjs';
 import { paintOptions } from '../painted/index.mjs';
+import { CLAY_SCHEMES } from './claySchemes.mjs';
 
 export const HALOS = [
   'rings',
@@ -89,8 +90,142 @@ const bones = (flags, group) =>
       ),
     ])
   );
+function clayOptions(
+  part,
+  scale,
+  {
+    detail = 1,
+    maxDetail = 3,
+    prints = 1,
+    grip = 0.28,
+    tint = 0.5,
+    shine = 0.35,
+    boil = 1,
+    fps = 12,
+    thickness,
+  } = {}
+) {
+  const fields = [
+    ['Scale', 'Texture scale', scale, 0.1, 15],
+    ['Detail', 'Relief', detail, 0, maxDetail],
+    ['Prints', 'Fingerprints', prints, 0, 3],
+    ['Smears', 'Smears', 1, 0, 3],
+    ['Grip', 'Surface contrast', grip, 0, 2],
+    ['Tint', 'Color variation', tint, 0, 3],
+    ['Shine', 'Shine', shine, 0, 1],
+    ['Wax', 'Waxiness', 1, 0, 2],
+    ['Boil', 'Boil strength', boil, 0, 3],
+    ['Fps', 'Boil fps', fps, 0, 30, 1],
+  ];
+  if (thickness)
+    fields.push([
+      'Thickness',
+      'Coating depth',
+      thickness,
+      0,
+      part === 'Femur' ? 0.04 : thickness * 2,
+      thickness / 20,
+    ]);
+  if (part === 'Sky')
+    fields.push(['PrintScale', 'Fingerprint scale', 4.5, 1, 9]);
+  return Object.fromEntries(
+    fields.map(([key, label, value, min, max, step = 0.05]) => [
+      `clay${part}${key}`,
+      stage(
+        num('stage', `Clay.${part}`, label, value, min, max, step, {
+          when: { claymation: [true] },
+        })
+      ),
+    ])
+  );
+}
+
 export const RENDER_OPTIONS = {
   ...paintOptions(),
+  claymation: stage(flag('stage', 'Environment', 'Claymation', false)),
+  clayAmount: stage(
+    num('stage', 'Environment', 'Clay amount', 1, 0, 2, 0.05, {
+      when: { claymation: [true] },
+    })
+  ),
+  claySkullColor: stage(
+    color('stage', 'Environment', 'Skull clay', '#efe3c6', {
+      when: { claymation: [true] },
+    })
+  ),
+  clayFemurColor: stage(
+    color('stage', 'Environment', 'Femur clay', '#efe3c6', {
+      when: { claymation: [true] },
+    })
+  ),
+  ...clayOptions('Sky', 7, {
+    maxDetail: 5,
+    prints: 1.25,
+    grip: 0.95,
+    tint: 1.5,
+    shine: 0,
+    boil: 0,
+  }),
+  ...clayOptions('Halo', 5, { grip: 0.4 }),
+  ...clayOptions('Skull', 0.5, { detail: 1.4, grip: 0.46, thickness: 0.14 }),
+  ...clayOptions('Femur', 2.7, { detail: 1.4, grip: 0.46, thickness: 0.01 }),
+  ...clayOptions('Cloud', 1.5, { prints: 0.9 }),
+  ...clayOptions('Censor', 2, { prints: 0.9, fps: 4 }),
+  claySkullTap: sceneOnly(
+    spec('boolean', 'stage', 'Clay', 'Tap skull to print', false, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayPerformance: stage(
+    flag('stage', 'Clay', 'Performance', false, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayCloudRain: stage(
+    flag('stage', 'Clay.Moments', 'Cloud rain', false, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayEyes: stage(
+    flag('stage', 'Clay.Moments', 'Eyeballs', false, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayHaloRebuild: stage(
+    flag('stage', 'Clay.Moments', 'Halo rebuild', false, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayScheme: stage(
+    choice(
+      'stage',
+      'Clay',
+      'Colour scheme',
+      ['preset', ...Object.keys(CLAY_SCHEMES)],
+      'preset',
+      { when: { claymation: [true] } }
+    )
+  ),
+  clayThumbprint: stage(
+    flag('stage', 'Clay.Moments', 'Thumbprint', false, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayFront: stage(
+    num('stage', 'Clay.Front', 'Clay front', 1, 0, 1, 0.01, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayFrontPlay: stage(
+    flag('stage', 'Clay.Front', 'Play front', false, {
+      when: { claymation: [true] },
+    })
+  ),
+  clayFrontSeconds: stage(
+    num('stage', 'Clay.Front', 'Front seconds', 6, 1, 20, 0.5, {
+      when: { claymation: [true] },
+    })
+  ),
   ringsPosition: halo(
     vec('halo', 'rings.Appearance', 'Position', {
       x: 0,
@@ -178,7 +313,9 @@ export const RENDER_OPTIONS = {
   ringsStyle: rolled(
     'halo',
     null,
-    choice('halo', 'Rings', 'Style', ['default', 'gradient'], 'default', {})
+    choice('halo', 'Rings', 'Style', ['default', 'gradient'], 'default', {
+      choiceLabels: { default: 'Set colors', gradient: 'Gradient' },
+    })
   ),
   ringsInnerRadius: rolled(
     'halo',
@@ -189,6 +326,13 @@ export const RENDER_OPTIONS = {
     'halo',
     [1.7, 2.3],
     num('halo', 'Rings', 'Outer Radius', 2, 0.5, 20, 0.1)
+  ),
+  ringsSetPalette: rolled(
+    'color',
+    null,
+    spec('string', 'halo', 'Rings', 'Set palette', 'None', {
+      when: { ringsStyle: ['default'] },
+    })
   ),
   ringsPalette: rolled(
     'color',
@@ -238,15 +382,33 @@ export const RENDER_OPTIONS = {
   ringsSilver: rolled(
     'color',
     null,
-    color('halo', 'Rings', 'Silver', '#c1c1c1')
+    color('halo', 'Rings', 'Edges', '#c1c1c1')
   ),
-  ringsWhite: rolled('color', null, color('halo', 'Rings', 'White', '#ffffff')),
-  ringsBlack: rolled('color', null, color('halo', 'Rings', 'Black', '#000000')),
-  ringsBlue: rolled('color', null, color('halo', 'Rings', 'Blue', '#0023ff')),
+  ringsWhite: rolled('color', null, color('halo', 'Rings', 'Inset', '#ffffff')),
+  ringsBlack: rolled(
+    'color',
+    null,
+    color('halo', 'Rings', 'Stripes', '#000000')
+  ),
+  ringsBlue: rolled('color', null, color('halo', 'Rings', 'Band 1', '#0023ff')),
   ringsLightblue: rolled(
     'color',
     null,
-    color('halo', 'Rings', 'Light Blue', '#69d8ff')
+    color('halo', 'Rings', 'Band 2', '#69d8ff')
+  ),
+  ringsColorStep: rolled(
+    'motion',
+    null,
+    choice('halo', 'Rings', 'Color step', ['off', 'outward', 'inward'], 'off', {
+      choiceLabels: { off: 'Off', outward: 'Outward', inward: 'Inward' },
+    })
+  ),
+  ringsColorStepSpeed: rolled(
+    'motion',
+    null,
+    num('halo', 'Rings', 'Steps / sec', 4, 0.25, 24, 0.25, {
+      when: { ringsColorStep: ['outward', 'inward'] },
+    })
   ),
   recordVisible: rolled('halo', null, flag('halo', null, 'Visible', true)),
   recordScale: rolled(
@@ -1160,15 +1322,7 @@ Object.entries(RENDER_OPTIONS).forEach(([key, item]) => {
     Object.assign(item, {
       when: { haloType: [HALO_PREFIXES[prefix]], ...item.when },
     });
-  if (
-    [
-      'ringsPalette',
-      'ringsPaletteExact',
-      'ringsStart',
-      'ringsEnd',
-      'ringsSteps',
-    ].includes(key)
-  ) {
+  if (['ringsPalette', 'ringsStart', 'ringsEnd', 'ringsSteps'].includes(key)) {
     Object.assign(item.when, { ringsStyle: ['gradient'] });
     if (['ringsStart', 'ringsEnd'].includes(key))
       Object.assign(item.when, { ringsPalette: ['None'] });
@@ -1187,6 +1341,16 @@ Object.entries(RENDER_OPTIONS).forEach(([key, item]) => {
     ].includes(key)
   )
     Object.assign(item.when, { ringsStyle: ['default'] });
+  if (
+    [
+      'ringsSilver',
+      'ringsWhite',
+      'ringsBlack',
+      'ringsBlue',
+      'ringsLightblue',
+    ].includes(key)
+  )
+    Object.assign(item.when, { ringsSetPalette: ['None'] });
   if (key.startsWith('record')) Object.assign(item, { group: 'Record' });
   if (key.startsWith('plate')) Object.assign(item, { group: 'Plate' });
 });

@@ -6,7 +6,10 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing';
 
 import { controlsFor } from '@modules/cumulus';
 
+import ClayFront from './ClayFront';
+import ClaySky from './ClaySky';
 import CumulusSubject from './CumulusSubject';
+import usePerformance from './usePerformance';
 
 function Ready({ onReady }) {
   const get = useThree((state) => state.get);
@@ -21,20 +24,31 @@ export default function CumulusStage({
   subjectRef,
   transparent = false,
 }) {
-  const c = useMemo(() => controlsFor(config), [config]);
+  const performed = usePerformance(config);
+  const c = useMemo(() => controlsFor(performed), [performed]);
   return (
     <>
       {!transparent && <color attach="background" args={[c.backgroundColor]} />}
-      <ambientLight intensity={c.ambientIntensity} />
+      {!transparent && c.claymation && <ClaySky controls={c} />}
+      <ambientLight name="clay-ambient" intensity={c.ambientIntensity} />
       <pointLight
+        name="clay-point"
         position={[c.plPosition.x, c.plPosition.y, c.plPosition.z]}
         decay={c.plDecay}
         distance={c.plDistance}
         intensity={c.plIntensity}
         castShadow={c.plCastShadow}
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.03}
+        shadow-radius={4}
+        shadow-camera-near={0.5}
+        shadow-camera-far={25}
       />
       {c.spotlightEnabled && (
         <spotLight
+          name="clay-spot"
           position={[
             c.spotlightPosition.x,
             c.spotlightPosition.y,
@@ -45,8 +59,16 @@ export default function CumulusStage({
           intensity={c.spotlightIntensity}
           color={c.spotlightColor}
           castShadow={c.spotlightCastShadow}
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
+          shadow-bias={-0.0004}
+          shadow-normalBias={0.03}
+          shadow-radius={4}
+          shadow-camera-near={0.5}
+          shadow-camera-far={25}
         />
       )}
+      <ClayFront controls={c} transparent={transparent} />
       <Suspense fallback={null}>
         <group ref={subjectRef}>
           <CumulusSubject controls={c} />

@@ -3,6 +3,7 @@ import React, { memo, useEffect, useMemo, useRef } from 'react';
 
 import { useFrame } from '@react-three/fiber';
 
+import createClaySkin from '../utils/claySkin';
 import {
   createCreatureBuffers,
   writeCreature,
@@ -24,6 +25,7 @@ function Creatures({
   layout,
   framesRef,
   palettes,
+  clay,
   showDots,
   showFaces,
   followRef,
@@ -32,44 +34,61 @@ function Creatures({
     () =>
       layout.bodies.map((entry) => ({
         entry,
-        buffers: createCreatureBuffers(entry.body),
+        buffers: clay
+          ? createClaySkin(entry.body)
+          : createCreatureBuffers(entry.body),
         palette: palettes[paletteFor(entry)],
       })),
-    [layout, palettes]
+    [layout, palettes, clay]
   );
   const scratch = useRef(new Float32Array(0));
 
   useEffect(
     () => () =>
       items.forEach(({ buffers }) => {
+        if (clay) {
+          buffers.geometry.dispose();
+          return;
+        }
         buffers.edges.dispose();
         buffers.dots.dispose();
         buffers.hull.dispose();
       }),
-    [items]
+    [items, clay]
   );
 
-  useFrame(() => {
+  const last = useRef({ items: null, frame: -1 });
+  useFrame(({ clock }) => {
     const frames = framesRef.current;
     if (!frames.curr) return;
     if (scratch.current.length !== frames.curr.pos.length) {
       scratch.current = new Float32Array(frames.curr.pos.length);
     }
     const pos = lerpFrame(frames, scratch.current);
-    items.forEach(({ entry, buffers }) =>
-      writeCreature(
-        buffers,
-        entry.body,
-        pos,
-        entry.vertexStart,
-        frames.curr.act,
-        entry.muscleStart,
-        layout.minA
-      )
-    );
+    const frame = Math.floor(clock.elapsedTime * 12);
+    if (clay) {
+      if (last.current.items !== items || last.current.frame !== frame) {
+        items.forEach(({ entry, buffers }) =>
+          buffers.update(pos, entry.vertexStart * 3)
+        );
+        last.current.items = items;
+        last.current.frame = frame;
+      }
+    } else
+      items.forEach(({ entry, buffers }) =>
+        writeCreature(
+          buffers,
+          entry.body,
+          pos,
+          entry.vertexStart,
+          frames.curr.act,
+          entry.muscleStart,
+          layout.minA
+        )
+      );
     const lead = items[0];
     if (followRef && lead) {
-      const n = lead.buffers.vertexCount;
+      const n = lead.entry.body.pos.length / 3;
       let x = 0;
       let y = 0;
       let z = 0;
@@ -82,6 +101,17 @@ function Creatures({
     }
   });
 
+  if (clay)
+    return items.map(({ entry, buffers, palette }) => (
+      <mesh
+        key={entry.index}
+        castShadow
+        receiveShadow
+        frustumCulled={false}
+        geometry={buffers.geometry}
+        material={palette.clay}
+      />
+    ));
   return items.map(({ entry, buffers, palette }) => (
     <group key={entry.index}>
       <mesh

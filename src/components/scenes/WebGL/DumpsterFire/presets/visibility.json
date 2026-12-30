@@ -1,4 +1,8 @@
 {
-  "public": ["Brick Blaster", "Default", "DumpsterFire64"],
+  "public": [
+    "Brick Blaster",
+    "Default",
+    "DumpsterFire64"
+  ],
   "private": []
 }

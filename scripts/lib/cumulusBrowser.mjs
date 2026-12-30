@@ -45,6 +45,7 @@ async function bundle(entry) {
     (item) => item.type === 'chunk'
   ).code;
 }
+const bundles = new Map();
 const delay = (ms) =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -81,7 +82,8 @@ export default async function createBrowser(
       process.stderr.write(`${values.join(' ')}\n`);
   };
   debug('bundling');
-  const code = await bundle(entry);
+  if (!bundles.has(entry)) bundles.set(entry, bundle(entry));
+  const code = await bundles.get(entry);
   debug('bundle ready');
   const profile = await mkdtemp(path.join(os.tmpdir(), 'cumulus-chrome-'));
   const chrome = spawn(

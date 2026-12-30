@@ -3,7 +3,7 @@ import React, { useCallback } from 'react';
 import { Environment } from '@react-three/drei';
 
 import { CameraRig } from '@modules/cameraRig';
-import { SidewalkGround } from '@modules/dumpsterFireRender';
+import { ClaySet, SidewalkGround } from '@modules/dumpsterFireRender';
 
 import useGame from '../hooks/useGame';
 import useTrashBlasterStore from '../hooks/useTrashBlasterStore';
@@ -41,6 +41,7 @@ export default function SceneEnvironment({
   camera,
   cameraApiRef = null,
   sceneEnvironment,
+  clayLook,
   sidewalkGroundConfig,
   n64Look = false,
 }) {
@@ -102,7 +103,9 @@ export default function SceneEnvironment({
         }
       />
 
-      <SidewalkGround config={sidewalkGroundConfig} />
+      <ClaySet enabled={clayLook}>
+        <SidewalkGround config={sidewalkGroundConfig} />
+      </ClaySet>
 
       <Environment
         preset="city"

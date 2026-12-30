@@ -7,6 +7,7 @@ import {
   samplePaletteColors,
 } from '@utils/gradientPalette';
 
+import { CLAY_SCHEMES } from './claySchemes.mjs';
 import { PRESETS } from './presets';
 import {
   HALOS,
@@ -156,6 +157,13 @@ export function controlsFor(config, bench = true) {
   };
   controls[`${prefix}Scale`] *= controls.haloSize;
   controls.ringsPalette = config.ringsPalette ?? controls.paletteName;
+  const scheme = controls.claymation && CLAY_SCHEMES[controls.clayScheme];
+  if (scheme) {
+    Object.assign(controls, scheme, {
+      ringsStyle: 'default',
+      ringsSetPalette: 'None',
+    });
+  }
   return controls;
 }
 

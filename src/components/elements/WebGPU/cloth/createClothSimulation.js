@@ -825,8 +825,15 @@ export default function createClothSimulation({
         ],
         w: [
           u.mul(u).mul(u).div(6),
-          t3.mul(0.5).sub(t2).add(2 / 3),
-          t3.mul(-0.5).add(t2.mul(0.5)).add(t.mul(0.5)).add(1 / 6),
+          t3
+            .mul(0.5)
+            .sub(t2)
+            .add(2 / 3),
+          t3
+            .mul(-0.5)
+            .add(t2.mul(0.5))
+            .add(t.mul(0.5))
+            .add(1 / 6),
           t3.div(6),
         ],
       };

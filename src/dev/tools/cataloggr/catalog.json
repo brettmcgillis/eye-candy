@@ -252,9 +252,26 @@
     {
       "id": "idea-1793907850684-bb7vtu",
       "text": "space packing with meshes. objects created from contrasting componets.\n- tree made of trash\n- animal made of trash"
+    },
+    {
+      "id": "idea-1798595289112-ghm6vl",
+      "text": "Do a scene or some scene variations using the claymation skill / repo `fournarin/claymation`"
+    },
+    {
+      "id": "idea-1798595889238-emfu5r",
+      "text": "could we do https://fluoddity.com/ in 3d?"
+    },
+    {
+      "id": "idea-1798598124126-u6f7zz",
+      "text": "Portals. \nDark locations with non-euclidean portals to light locations, with light spilling out the doorway and illuminating the darl"
+    },
+    {
+      "id": "idea-1798599517307-nuvn4h",
+      "text": "Generative gemstones\nhttps://www.shadertoy.com/view/fdlSDl\nhttps://www.shadertoy.com/view/XdcyDM\nhttps://www.shadertoy.com/view/slccDX\nhttps://www.shadertoy.com/view/llSBRD\nhttps://x.com/jettelly/status/2137775626358776091"
     }
   ],
   "statuses": {
+    "webgl:allMyThoughtsAreSoCumulus::Claymation": true,
     "webgl:allMyThoughtsAreSoCumulus::Default Rings": true,
     "webgl:allMyThoughtsAreSoCumulus::Static": true,
     "webgl:burningAtBothEnds::$scene": true,

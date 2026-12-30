@@ -10,6 +10,15 @@ read-only clone at `~/dev/examples/algovivo`) and his 3D/multi-agent posts.
 - Scene: `src/components/scenes/WebGPU/Evolution/`.
 - CLIs: `npm run evolution:train`, `npm run evolution:still`.
 
+## Clay Beings
+
+The Clay Beings preset uses First Steps as its base. Enable Clay Beings
+under Look to apply the same skin to other body plans. The renderer
+subdivides the boundary triangles once and updates the rounded skin at
+12 poses per second. The material samples the rest pose so the marks move
+with the skin. Simulation, training and camera tracking keep their original
+timing.
+
 ## Physics (what is algovivo, what is not)
 
 One backward-Euler step is posed as a minimization, exactly as in algovivo:

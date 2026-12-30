@@ -4,6 +4,11 @@ import Skull from '@elements/Skull/Skull';
 import { usePaintMaterialTransform } from '@modules/paintedRender';
 import { radians } from '@utils/math';
 
+import useBoneCoating, { smoothBoneGeometry } from './clayBones';
+
+const smoothSkull = (geo) =>
+  smoothBoneGeometry(geo, { iterations: 12, pinBoundaries: true });
+
 const SceneSkull = memo(function SceneSkull({
   paintConfig,
   position,
@@ -12,6 +17,7 @@ const SceneSkull = memo(function SceneSkull({
   visible,
   ...skullControls
 }) {
+  const coating = useBoneCoating(paintConfig, 'Skull');
   const materialTransform = usePaintMaterialTransform(
     paintConfig,
     '#8d7f75',
@@ -30,7 +36,8 @@ const SceneSkull = memo(function SceneSkull({
 
   return (
     <Skull
-      materialTransform={materialTransform}
+      geometryTransform={paintConfig.claymation ? smoothSkull : null}
+      materialTransform={paintConfig.claymation ? coating : materialTransform}
       userData={{ plotAnatomy: 'skull' }}
       {...skullControls}
       position={skullPosition}

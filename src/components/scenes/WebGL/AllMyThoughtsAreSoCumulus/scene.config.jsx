@@ -1,13 +1,19 @@
 import React, { lazy } from 'react';
-import { FaCloud } from 'react-icons/fa';
-import { PiSkullDuotone } from 'react-icons/pi';
+
+import { iconFile } from '@utils/appUtils';
 
 function SceneIcon() {
   return (
-    <>
-      <PiSkullDuotone color="#94a3b8" />
-      <FaCloud color="#7dd3fc" />
-    </>
+    <img
+      alt="All My Thoughts Are So Cumulus"
+      src={iconFile('cumulus-icon.png')}
+      style={{
+        width: 'auto',
+        height: 'calc(var(--overlay-icon-size) * 1.6)',
+        objectFit: 'contain',
+        verticalAlign: 'middle',
+      }}
+    />
   );
 }
 

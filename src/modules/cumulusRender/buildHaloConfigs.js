@@ -33,15 +33,25 @@ export function buildRingsConfig(controls) {
     return { innerRadius: controls.ringsInnerRadius, rings: gradientColors };
   }
 
+  const stops = getPaletteStops(controls.ringsSetPalette);
+  const [edge, stripe, inset, first, second] = stops
+    ? samplePaletteColors(stops, 5, controls.ringsPaletteExact).map(rgbToHex)
+    : [
+        controls.ringsSilver,
+        controls.ringsBlack,
+        controls.ringsWhite,
+        controls.ringsBlue,
+        controls.ringsLightblue,
+      ];
   const colors = [
-    { width: controls.ringsLg, color: controls.ringsSilver },
-    { width: controls.ringsSm, color: controls.ringsBlack },
-    { width: controls.ringsMed, color: controls.ringsWhite },
-    { width: controls.ringsXl, color: controls.ringsBlack },
-    { width: controls.ringsXl, color: controls.ringsBlue },
-    { width: controls.ringsXl, color: controls.ringsLightblue },
-    { width: controls.ringsSm, color: controls.ringsBlack },
-    { width: controls.ringsLg, color: controls.ringsSilver },
+    { width: controls.ringsLg, color: edge },
+    { width: controls.ringsSm, color: stripe },
+    { width: controls.ringsMed, color: inset },
+    { width: controls.ringsXl, color: stripe },
+    { width: controls.ringsXl, color: first },
+    { width: controls.ringsXl, color: second },
+    { width: controls.ringsSm, color: stripe },
+    { width: controls.ringsLg, color: edge },
   ];
 
   const totalWidthRatio = colors.reduce((total, ring) => total + ring.width, 0);

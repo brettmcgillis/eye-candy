@@ -4,6 +4,15 @@ import Femur from '@elements/Femur/Femur';
 import { usePaintMaterialTransform } from '@modules/paintedRender';
 import { radians } from '@utils/math';
 
+import useBoneCoating, { smoothBoneGeometry } from './clayBones';
+
+const smoothFemur = (geo) =>
+  smoothBoneGeometry(geo, {
+    iterations: 28,
+    pinBoundaries: false,
+    inflate: -0.32,
+  });
+
 const SceneFemur = memo(function SceneFemur({
   paintConfig,
   position,
@@ -11,6 +20,7 @@ const SceneFemur = memo(function SceneFemur({
   scale,
   visible,
 }) {
+  const coating = useBoneCoating(paintConfig, 'Femur');
   const materialTransform = usePaintMaterialTransform(
     paintConfig,
     '#8d7f75',
@@ -29,7 +39,9 @@ const SceneFemur = memo(function SceneFemur({
 
   return (
     <Femur
-      materialTransform={materialTransform}
+      weld={paintConfig.claymation}
+      geometryTransform={paintConfig.claymation ? smoothFemur : null}
+      materialTransform={paintConfig.claymation ? coating : materialTransform}
       userData={{ plotAnatomy: 'femur' }}
       position={femurPosition}
       rotation={femurRotation}

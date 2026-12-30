@@ -13,6 +13,7 @@ import { usePaintMaterialTransform } from '@modules/paintedRender';
 import { radians } from '@utils/math';
 
 import CRTStaticRing from './CRTStaticRing';
+import { ClayHalo } from './ClayParts';
 import { buildNetworkConfig, buildRingsConfig } from './buildHaloConfigs';
 import useHaloAnimation from './useHaloAnimation';
 
@@ -102,6 +103,7 @@ const HaloDisplay = memo(function HaloDisplay({ controls, setControls }) {
   };
 
   const haloRef = useHaloAnimation({
+    clay: controls.claymation,
     animate: controls.animate,
     speed: controls.speed,
     wobble: controls.wobble,
@@ -145,6 +147,7 @@ const HaloDisplay = memo(function HaloDisplay({ controls, setControls }) {
       controls.ringsStart,
       controls.ringsEnd,
       controls.ringsSteps,
+      controls.ringsSetPalette,
       controls.ringsPalette,
       controls.ringsPaletteExact,
       controls.ringsSm,
@@ -176,6 +179,7 @@ const HaloDisplay = memo(function HaloDisplay({ controls, setControls }) {
 
   return (
     <group
+      key={controls.claymation ? 'clay' : 'standard'}
       ref={haloRef}
       position={position}
       rotation={rotation}
@@ -183,9 +187,24 @@ const HaloDisplay = memo(function HaloDisplay({ controls, setControls }) {
       visible={activeAppearance.visible}
     >
       <group rotation={modelRotation}>
-        {haloType === 'rings' && (
-          <Halo {...ringsConfig} materialTransform={materialTransform} />
-        )}
+        {haloType === 'rings' &&
+          (controls.claymation ? (
+            <ClayHalo
+              controls={controls}
+              {...ringsConfig}
+              pixels={controls.censorPanelVisible}
+              pixelSize={controls.censorPixelSize}
+              colorStep={controls.ringsColorStep}
+              colorStepSpeed={controls.ringsColorStepSpeed}
+            />
+          ) : (
+            <Halo
+              {...ringsConfig}
+              materialTransform={materialTransform}
+              colorStep={controls.ringsColorStep}
+              colorStepSpeed={controls.ringsColorStepSpeed}
+            />
+          ))}
         {haloType === 'record' && <Record sideA={controls.recordSideA} />}
         {haloType === 'network' && (
           <NeuralNetwork seed={controls.haloSeed} {...networkConfig} />

@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 
+import { ClayAmount, ClayClock } from '@modules/claymation';
 import { useCollisionAudio } from '@modules/trashAudio';
 
 import CameraLaunchKick from './components/CameraLaunchKick';
@@ -48,9 +49,12 @@ export default function DumpsterFire() {
     setParticleSmokePoints,
   } = useGameSetup(useSceneControls());
 
+  const clayLook = generation.clayLook && !mode;
   return (
-    <>
+    <ClayAmount.Provider value={generation.clayAmount ?? 1}>
+      {clayLook && <ClayClock />}
       <SceneEnvironment
+        clayLook={clayLook}
         camera={camera}
         cameraApiRef={cameraApiRef}
         sceneEnvironment={sceneEnvironment}
@@ -71,7 +75,7 @@ export default function DumpsterFire() {
         visible={showCursorAttractor}
       />
       <PhysicsScene
-        key={round ?? 0}
+        key={`${round ?? 0}-${clayLook}`}
         mode={mode}
         brickWallConfig={brickWallConfig}
         dumpsterConfig={dumpsterConfig}
@@ -84,6 +88,7 @@ export default function DumpsterFire() {
         onIgnite={igniteFire}
       />
       <ParticleSmokeLayer
+        clayLook={clayLook}
         splines={particleSmokeSplines}
         splineConfigs={particleSmokeConfigs}
         showEffects={showEffects}
@@ -92,6 +97,7 @@ export default function DumpsterFire() {
         attractorsRef={attractorsRef}
       />
       <FireAndSmokeLayer
+        clayLook={clayLook}
         instances={fireAndSmokeInstances}
         showEffects={showEffects}
         editSplines={editSplines}
@@ -104,6 +110,6 @@ export default function DumpsterFire() {
         igniteOnHit={igniteOnHit}
       />
       {showOverlay && <TrashBlasterOverlay overlayMode={overlayMode} />}
-    </>
+    </ClayAmount.Provider>
   );
 }

@@ -80,6 +80,20 @@ export function readFlames(root) {
   root.updateWorldMatrix(true, true);
   const objects = [];
   root.traverseVisible((object) => {
+    if (object.userData.clayPlume) {
+      const effect = effectOf(object);
+      for (let i = 0; i < object.count; i += 1) {
+        object.getMatrixAt(i, instance);
+        placed.multiplyMatrices(object.matrixWorld, instance);
+        if (Math.abs(placed.determinant()) > 1e-8)
+          objects.push({
+            effect,
+            inverse: inverseOf(placed),
+            meshes: [meshEntry(object, placed)],
+          });
+      }
+      return;
+    }
     const uniforms = object.material?.uniforms;
     if (!object.isMesh || object.isInstancedMesh || !uniforms?.baseRadius) {
       return;
@@ -162,6 +176,17 @@ export function measureSmoke(root) {
   const blobs = [];
   root.updateWorldMatrix(true, true);
   root.traverseVisible((object) => {
+    if (object.userData.clayPlume) {
+      object.geometry.computeBoundingBox();
+      const box = new THREE.Box3();
+      for (let i = 0; i < object.count; i += 1) {
+        object.getMatrixAt(i, instance);
+        placed.multiplyMatrices(object.matrixWorld, instance);
+        box.copy(object.geometry.boundingBox).applyMatrix4(placed);
+        blobs.push(box.min.toArray(), box.max.toArray());
+      }
+      return;
+    }
     const uniforms = object.material?.uniforms;
     if (!object.isMesh || object.isInstancedMesh || !uniforms?.baseRadius) {
       return;

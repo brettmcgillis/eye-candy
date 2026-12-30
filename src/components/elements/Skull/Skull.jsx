@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 
 import { useGLTF } from '@react-three/drei';
 
@@ -6,6 +6,7 @@ import useMaterialVariants from '@hooks/useMaterialVariants';
 import { modelFile } from '@utils/appUtils';
 
 export default function Skull({
+  geometryTransform = null,
   materialTransform = null,
   showCranium,
   showLeftZygomatic,
@@ -66,6 +67,29 @@ export default function Skull({
     [sourceMaterials]
   );
   const materials = useMaterialVariants(boneSources, materialTransform);
+  const geometries = useMemo(() => {
+    const names = Object.keys(boneSources);
+    if (!geometryTransform) {
+      return Object.fromEntries(
+        names.map((name) => [name, nodes[name].geometry])
+      );
+    }
+    const cache = new Map();
+    return Object.fromEntries(
+      names.map((name) => {
+        const src = nodes[name].geometry;
+        if (!cache.has(src)) cache.set(src, geometryTransform(src));
+        return [name, cache.get(src)];
+      })
+    );
+  }, [boneSources, geometryTransform, nodes]);
+  useEffect(() => {
+    if (!geometryTransform) return undefined;
+    const unique = new Set(Object.values(geometries));
+    return () => {
+      unique.forEach((geo) => geo.dispose());
+    };
+  }, [geometries, geometryTransform]);
 
   return (
     <group {...props} dispose={null}>
@@ -81,14 +105,14 @@ export default function Skull({
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Lower_teeth.geometry}
+            geometry={geometries.Lower_teeth}
             material={materials.Lower_teeth}
             visible={showMandibleTeeth}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Mandible.geometry}
+            geometry={geometries.Mandible}
             material={materials.Mandible}
             visible={showMandibleBone}
           />
@@ -97,161 +121,161 @@ export default function Skull({
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_zygomatic.geometry}
+            geometry={geometries.Left_zygomatic}
             material={materials.Left_zygomatic}
             visible={showLeftZygomatic}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Occipital.geometry}
+            geometry={geometries.Occipital}
             material={materials.Occipital}
             visible={showOccipital}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Right_lacrimal.geometry}
+            geometry={geometries.Right_lacrimal}
             material={materials.Right_lacrimal}
             visible={showRightLacrimal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Right_max.geometry}
+            geometry={geometries.Right_max}
             material={materials.Right_max}
             visible={showRightMaxilla}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Right_nasal.geometry}
+            geometry={geometries.Right_nasal}
             material={materials.Right_nasal}
             visible={showRightNasal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Right_palatine.geometry}
+            geometry={geometries.Right_palatine}
             material={materials.Right_palatine}
             visible={showRightPalatine}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Right_Parietal.geometry}
+            geometry={geometries.Right_Parietal}
             material={materials.Right_Parietal}
             visible={showRightParietal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Right_temporal.geometry}
+            geometry={geometries.Right_temporal}
             material={materials.Right_temporal}
             visible={showRightTemporal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Right_zygomatic.geometry}
+            geometry={geometries.Right_zygomatic}
             material={materials.Right_zygomatic}
             visible={showRightZygomatic}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Sphenoid.geometry}
+            geometry={geometries.Sphenoid}
             material={materials.Sphenoid}
             visible={showSphenoid}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Teeth.geometry}
+            geometry={geometries.Teeth}
             material={materials.Teeth}
             visible={showTeeth}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Vomer.geometry}
+            geometry={geometries.Vomer}
             material={materials.Vomer}
             visible={showVomer}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Ethmoid.geometry}
+            geometry={geometries.Ethmoid}
             material={materials.Ethmoid}
             visible={showEthmoid}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Ethmoid_1.geometry}
+            geometry={geometries.Ethmoid_1}
             material={materials.Ethmoid_1}
             visible={showEthmoid}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Frontal.geometry}
+            geometry={geometries.Frontal}
             material={materials.Frontal}
             visible={showFrontal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Inferior_conchae.geometry}
+            geometry={geometries.Inferior_conchae}
             material={materials.Inferior_conchae}
             visible={showInferiorConchae}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_lacrimal.geometry}
+            geometry={geometries.Left_lacrimal}
             material={materials.Left_lacrimal}
             visible={showLeftLacrimal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_maxilla.geometry}
+            geometry={geometries.Left_maxilla}
             material={materials.Left_maxilla}
             visible={showLeftMaxilla}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_maxilla_1.geometry}
+            geometry={geometries.Left_maxilla_1}
             material={materials.Left_maxilla_1}
             visible={showLeftMaxilla}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_nasal.geometry}
+            geometry={geometries.Left_nasal}
             material={materials.Left_nasal}
             visible={showLeftNasal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_palatine.geometry}
+            geometry={geometries.Left_palatine}
             material={materials.Left_palatine}
             visible={showLeftPalatine}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_parietal.geometry}
+            geometry={geometries.Left_parietal}
             material={materials.Left_parietal}
             visible={showLeftParietal}
           />
           <mesh
             castShadow
             receiveShadow
-            geometry={nodes.Left_temporal.geometry}
+            geometry={geometries.Left_temporal}
             material={materials.Left_temporal}
             visible={showLeftTemporal}
           />

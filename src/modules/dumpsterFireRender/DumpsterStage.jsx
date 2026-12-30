@@ -14,6 +14,7 @@ import {
 import FireAndSmoke from '@elements/FireAndSmoke/FireAndSmoke';
 import SmokeParticles from '@elements/Smoke/SmokeParticles';
 import VolumetricSmokeParticles from '@elements/Smoke/VolumetricSmokeParticles';
+import { ClayAmount } from '@modules/claymation';
 import {
   BRICK_WALL_POSITION,
   DECOR_RUG,
@@ -30,6 +31,8 @@ import {
 import { Backdrop, StudioEnvironment } from '@modules/renderStage';
 import { createPropAsset, createTrashAsset } from '@modules/trashCatalog';
 
+import ClayPlume from './ClayPlume';
+import ClaySet from './ClaySet';
 import FireLights, { DEFAULT_FIRE_LIGHT_RIG } from './FireLights';
 import SidewalkGround from './SidewalkGround';
 import useCinderblocks from './cinderblocks';
@@ -158,7 +161,7 @@ function WallBlocks({ blocks, variant }) {
 }
 
 function Wall({ config }) {
-  const variants = useCinderblocks(config.brickWallTintColor);
+  const variants = useCinderblocks(config.brickWallTintColor, config.clayLook);
   const blocks = useMemo(
     () => layoutWall(config),
     [
@@ -208,10 +211,18 @@ function Smoke({ config, fireLight }) {
               scale={instance.scale}
               userData={{ effect: fire ? 'fire' : 'plume' }}
             >
-              <FireAndSmoke
-                controlPoints={instance.controlPoints}
-                {...instance.config}
-              />
+              {config.clayLook ? (
+                <ClayPlume
+                  points={instance.controlPoints}
+                  fire={fire}
+                  config={instance.config}
+                />
+              ) : (
+                <FireAndSmoke
+                  controlPoints={instance.controlPoints}
+                  {...instance.config}
+                />
+              )}
               {fire && config.fireLight !== false ? (
                 <FireLights
                   rig={{ ...DEFAULT_FIRE_LIGHT_RIG, intensity: fireLight }}
@@ -240,7 +251,10 @@ function Smoke({ config, fireLight }) {
             scale={spline.scale}
             userData={{ effect: 'particles' }}
           >
-            {type === 'Particle' || type === 'Both' ? (
+            {config.clayLook ? (
+              <ClayPlume points={spline.points} wisp config={smokeConfig} />
+            ) : null}
+            {!config.clayLook && (type === 'Particle' || type === 'Both') ? (
               <SmokeParticles
                 config={smokeConfig}
                 pointRotations={rotations}
@@ -248,7 +262,7 @@ function Smoke({ config, fireLight }) {
                 points={points}
               />
             ) : null}
-            {type === 'Volumetric' || type === 'Both' ? (
+            {!config.clayLook && (type === 'Volumetric' || type === 'Both') ? (
               <VolumetricSmokeParticles
                 config={smokeConfig}
                 pointRotations={rotations}
@@ -297,7 +311,7 @@ export default function DumpsterStage({
   const fireLight = FIRE_LIGHT[config.mood] ?? FIRE_LIGHT.day;
 
   return (
-    <>
+    <ClayAmount.Provider value={config.clayAmount ?? 1}>
       <Backdrop color={transparent ? null : config.sceneBackgroundColor} />
       {transparent ? null : (
         <Fog
@@ -313,41 +327,42 @@ export default function DumpsterStage({
       />
       <StudioEnvironment intensity={config.sceneEnvMapIntensity} />
 
-      <group ref={solidsRef}>
-        {config.sidewalkGroundEnabled !== false && (
-          <group userData={{ plotObject: 'sidewalk', plotSidewalk: true }}>
-            <SidewalkGround config={SIDEWALK_GROUND} />
-          </group>
-        )}
-        <group position={SCENE_ROOT_POSITION}>
-          <StaticDumpster
-            leftLidRotation={config.dumpsterLeftLidRotation}
-            rightLidRotation={config.dumpsterRightLidRotation}
-          />
-          {config.carpetEnabled !== false && (
-            <group
-              position={DECOR_RUG.position}
-              rotation={DECOR_RUG.rotation}
-              scale={DECOR_RUG.scale}
-              userData={{ plotObject: 'rug' }}
-            >
-              <RugComponent />
+      <ClaySet enabled={config.clayLook}>
+        <group ref={solidsRef}>
+          {config.sidewalkGroundEnabled !== false && (
+            <group userData={{ plotObject: 'sidewalk', plotSidewalk: true }}>
+              <SidewalkGround config={SIDEWALK_GROUND} />
             </group>
           )}
-          {[...trash.fixed, ...trash.dynamic].map((item) => (
-            <TrashPiece
-              carpetEnabled={config.carpetEnabled}
-              item={item}
-              key={item.id ?? `${item.key}-${item.position.join(',')}`}
+          <group position={SCENE_ROOT_POSITION}>
+            <StaticDumpster
+              leftLidRotation={config.dumpsterLeftLidRotation}
+              rightLidRotation={config.dumpsterRightLidRotation}
             />
-          ))}
-          {config.brickWallEnabled ? <Wall config={config} /> : null}
+            {config.carpetEnabled !== false && (
+              <group
+                position={DECOR_RUG.position}
+                rotation={DECOR_RUG.rotation}
+                scale={DECOR_RUG.scale}
+                userData={{ plotObject: 'rug' }}
+              >
+                <RugComponent />
+              </group>
+            )}
+            {[...trash.fixed, ...trash.dynamic].map((item) => (
+              <TrashPiece
+                carpetEnabled={config.carpetEnabled}
+                item={item}
+                key={item.id ?? `${item.key}-${item.position.join(',')}`}
+              />
+            ))}
+            {config.brickWallEnabled ? <Wall config={config} /> : null}
+          </group>
         </group>
-      </group>
-
+      </ClaySet>
       <group ref={effectsRef}>
         <Smoke config={config} fireLight={fireLight} />
       </group>
-    </>
+    </ClayAmount.Provider>
   );
 }

@@ -12,6 +12,10 @@ export const PRESET_METADATA_KEYS = [
 ];
 
 const SAVED_BASE = {
+  clayLook: false,
+  clayAmount: 1,
+  malleableClay: false,
+  deformColliders: false,
   trashLayout: 'authored',
   trashSeed: 1,
   trashFixed: 28,
@@ -947,6 +951,12 @@ export const PRESET_CONTROL_KEYS = Object.freeze(
 
 export const PRESETS = {
   Default: { ...SAVED_BASE },
+  ClayFire64: {
+    ...SAVED_BASE,
+    clayLook: true,
+    clayAmount: 1.35,
+    malleableClay: true,
+  },
   DumpsterFire64: { ...SAVED_BASE, overlayMode: 'Games 64' },
   Ignition: { ...SAVED_BASE, showEffects: false, igniteOnHit: true },
   'Brick Blaster': {

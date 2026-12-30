@@ -1,7 +1,4 @@
 {
-  "public": [
-    "Gasoline",
-    "Petri"
-  ],
+  "public": ["Gasoline", "Petri"],
   "private": []
 }

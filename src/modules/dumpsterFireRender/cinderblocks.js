@@ -1,8 +1,10 @@
-import { useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 
+import { op, sd } from 'claymation/kit';
 import * as THREE from 'three';
 
 import useDracoGltf from '@hooks/useDracoGltf';
+import { sculptClay } from '@modules/claymation';
 import { BLOCK_SIZE } from '@modules/dumpsterFire';
 import { modelFile } from '@utils/appUtils';
 import bakeInstancedGeometry from '@utils/instancedGeometry';
@@ -33,10 +35,26 @@ function centeredTo(geometry, [sx, sy, sz]) {
   ]);
 }
 
+function clayBrick() {
+  const [w, h, d] = BLOCK_SIZE;
+  const solid = sd.box(0, 0, 0, w / 2, h / 2, d / 2, 0.075);
+  const hole = (x) => sd.box(x, 0, 0, 0.14, 0.42, 0.135, 0.05);
+  const shape = op.carve(0.038, solid, op.union(hole(-0.22), hole(0.22)));
+  const raw = sculptClay(
+    shape,
+    [-0.56, -0.34, -0.34, 0.56, 0.34, 0.34],
+    14,
+    0.012
+  );
+  const geometry = centeredTo(raw, BLOCK_SIZE);
+  raw.dispose();
+  return geometry;
+}
+
 // The four cinderblock GLBs as centred geometries, every one scaled to
 // @modules/dumpsterFire's BLOCK_SIZE, each with its own material clone
 // tinted in place (a colour change never rebuilds the wall).
-export default function useCinderblocks(tintColor) {
+export default function useCinderblocks(tintColor, clayLook = false) {
   const gltfs = [
     useDracoGltf(CINDERBLOCK_ASSETS[0].filePath),
     useDracoGltf(CINDERBLOCK_ASSETS[1].filePath),
@@ -44,22 +62,36 @@ export default function useCinderblocks(tintColor) {
     useDracoGltf(CINDERBLOCK_ASSETS[3].filePath),
   ];
 
+  const brick = useMemo(() => (clayLook ? clayBrick() : null), [clayLook]);
+  useEffect(() => () => brick?.dispose(), [brick]);
   const variants = useMemo(
     () =>
       CINDERBLOCK_ASSETS.map((asset, index) => ({
-        geometry: centeredTo(
-          bakeInstancedGeometry(
-            gltfs[index].nodes[asset.geometryKey].geometry,
-            [SOURCE_GEOMETRY_TRANSFORM]
+        geometry:
+          brick ??
+          centeredTo(
+            bakeInstancedGeometry(
+              gltfs[index].nodes[asset.geometryKey].geometry,
+              [SOURCE_GEOMETRY_TRANSFORM]
+            ),
+            BLOCK_SIZE
           ),
-          BLOCK_SIZE
-        ),
         index,
-        material: gltfs[index].materials.cinder_block_mat.clone(),
+        material: brick
+          ? new THREE.MeshStandardMaterial({ vertexColors: true })
+          : gltfs[index].materials.cinder_block_mat.clone(),
       })),
-    gltfs
+    [brick, ...gltfs]
   );
 
+  useEffect(
+    () => () =>
+      variants.forEach((v) => {
+        v.material.dispose();
+        if (!brick) v.geometry.dispose();
+      }),
+    [variants, brick]
+  );
   useLayoutEffect(() => {
     variants.forEach((variant) => variant.material.color?.set(tintColor));
   }, [variants, tintColor]);

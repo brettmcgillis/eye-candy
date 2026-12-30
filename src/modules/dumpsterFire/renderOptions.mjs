@@ -12,6 +12,7 @@ import createOptionSchema, {
   num,
   output,
   rolled,
+  sceneOnly,
   standard,
 } from '../optionSchema/index.mjs';
 
@@ -386,6 +387,17 @@ const DUMPSTER = {
 };
 
 const STAGE = {
+  clayLook: flag('stage', 'Clay', 'Clay look', false),
+  clayAmount: num('stage', 'Clay', 'Clay amount', 1, 0, 2, 0.05, {
+    when: { clayLook: [true] },
+    help: 'Strength of the pressed surface and stop-motion boil. At zero the sculpted shapes remain.',
+  }),
+  malleableClay: sceneOnly(flag('stage', 'Clay', 'Malleable Clay', false)),
+  deformColliders: sceneOnly(
+    flag('stage', 'Clay', 'Deform Colliders', false, {
+      when: { malleableClay: [true] },
+    })
+  ),
   mood: generation(
     inFacet(
       'stage',

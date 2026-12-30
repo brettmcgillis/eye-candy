@@ -1,0 +1,9 @@
+{
+  "source": "scripts/bake-clay-loader.mjs; claymation/kit sculpt + clay material + claySet studio; 11 tiles × 3 colours × 8 boil poses; RGBA slab with baked contact shadow",
+  "tile": 128,
+  "tiles": 11,
+  "poses": 8,
+  "colors": ["#e5202a", "#0a0a0a", "#3aa6ff"],
+  "tileUnits": 60,
+  "slabUnits": 36
+}

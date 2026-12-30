@@ -5,13 +5,14 @@ The app-shell loader (`src/app/scaffold/loader/`) draws the argyle logo
 style; `ALL_LOADERS` is the full cross product and `Loader.jsx` picks one at
 random. Preview them all at `/dev/loaderpattern`.
 
-| File           | Holds                                                         |
-| -------------- | ------------------------------------------------------------- |
-| `motions.js`   | How squares move: `frame(squares, t)` → layers                |
-| `styles.js`    | How a square is drawn: canvas styles and p5.brush recipes     |
-| `drawFrame.js` | `restState`, `drawLayers`, `clipReveal`                       |
-| `brushBake.js` | Paints brush recipes once into alpha-mask atlases, tints them |
-| `loaders.jsx`  | `makeLoader(motion, style)`, `ALL_LOADERS`, `getLoader`       |
+| File           | Holds                                                          |
+| -------------- | -------------------------------------------------------------- |
+| `motions.js`   | How squares move: `frame(squares, t)` → layers                 |
+| `styles.js`    | How a square is drawn: canvas styles and p5.brush recipes      |
+| `drawFrame.js` | `restState`, `drawLayers`, `clipReveal`                        |
+| `brushBake.js` | Paints brush recipes once into alpha-mask atlases, tints them  |
+| `clayBake.js`  | Lazily loads the baked clay tiles (`clayAtlas.webp` + `.json`) |
+| `loaders.jsx`  | `makeLoader(motion, style)`, `ALL_LOADERS`, `getLoader`        |
 
 ## Motions
 
@@ -53,6 +54,22 @@ Three5's brushes). The built-in brush names in p5.brush 3 are `pen`,
 
 The dev page shows every bake atlas under **Brush bakes**; tune a recipe's
 weights and opacities there.
+
+The Clay style draws photographed clay, not tinted ink: `scripts/bake-clay-loader.mjs`
+renders eleven sculpted clay slabs per colour and boil pose with `claymation/kit`
+(`sculpt`, `handmade`, `clay`, a `claySet` studio rig) on a transparent canvas
+under isolated Chrome (`scripts/lib/clayLoaderBake.js`), then writes
+`clayAtlas.webp` and `clayAtlas.json` into `src/app/scaffold/loader/`. The atlas
+is 11 columns (one tile per square index) by 3 colours × 8 poses of 128px tiles;
+it is imported lazily by `clayBake.js` when the style mounts, so pages that
+don't pick Clay never fetch it. Each tile is blitted at 60 square units so the
+36-unit slab has room for its handmade edge and baked contact shadow, and the
+colours are baked rather than tinted (a new recolouring motion needs its colour
+in the bake's `COLORS`). At 12 fps the draw picks one pose for the whole logo
+(the stop-motion "shot") plus a small per-tile position/rotation jitter, so the
+clay boils like a filmed set. `reveal` clips across the slab's span (`SQ`);
+`sketch` and the pre-load fallback draw the faint Outline hairline. Regenerate
+with `node scripts/bake-clay-loader.mjs`.
 
 The Watercolor stages are shared through `@modules/painted`'s
 `watercolorStages`. The loader still uses the same square recipe and insets;

@@ -105,7 +105,10 @@ function InstancedTrashBodies({ asset, bodyRefsMap, onCollisionEnter }) {
   }, [asset.key, registerInteractiveTarget, unregisterInteractiveTarget]);
 
   return (
-    <group ref={interactiveRootRef}>
+    <group
+      ref={interactiveRootRef}
+      userData={{ clayInstanceScale: asset.scale ?? 1 }}
+    >
       <InstancedRigidBodies
         instances={instances}
         colliders={asset.colliders ?? 'cuboid'}
@@ -145,8 +148,19 @@ const heavyBags = SHOT_ASSET_OPTIONS.filter((asset) =>
   asset.key.startsWith('garbage-bag')
 ).map((asset) => ({ ...asset, mass: 2.5, scale: 1.2 }));
 
-export default function TrashBlaster({ shotConfig, onTrashCollision }) {
-  const { shotBodiesRef } = useTrashBlaster(shotConfig);
+export default function TrashBlaster({
+  clayRef,
+  malleable,
+  deformColliders,
+  shotConfig,
+  onTrashCollision,
+}) {
+  const { shotBodiesRef } = useTrashBlaster(
+    shotConfig,
+    clayRef,
+    malleable,
+    deformColliders
+  );
 
   return (
     <>

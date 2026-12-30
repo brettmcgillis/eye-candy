@@ -25,7 +25,13 @@ import {
   useOperatorInput,
 } from '@modules/cameraRig';
 import { controlsFor } from '@modules/cumulus';
-import { CumulusSubject } from '@modules/cumulusRender';
+import {
+  ClayFront,
+  ClaySky,
+  CumulusSubject,
+  usePerformance,
+  useSkullTap,
+} from '@modules/cumulusRender';
 import CAMERA_SPLINE_PRESETS from '@presets/spline/cameraSplinePresets';
 
 import useSceneControls from './hooks/useSceneControls';
@@ -40,7 +46,15 @@ const PORTRAIT_BOUNDS_MARGIN = 0.9;
 
 export default function AllMyThoughtsAreSoCumulus() {
   const { controls: c, setControls, controlsSnapshotRef } = useSceneControls();
-  const subjectControls = useMemo(() => controlsFor(c, false), [c]);
+  const swapScheme = useCallback(
+    (clayScheme) => setControls({ clayScheme }),
+    [setControls]
+  );
+  const performed = useSkullTap(usePerformance(c), swapScheme);
+  const subjectControls = useMemo(
+    () => controlsFor(performed, false),
+    [performed]
+  );
   const cameraRef = useRef(null);
   const controlsRef = useRef(null);
   const [cameraNode, setCameraNode] = useState(null);
@@ -264,7 +278,7 @@ export default function AllMyThoughtsAreSoCumulus() {
 
   return (
     <>
-      <color attach="background" args={[c.backgroundColor]} />
+      <color attach="background" args={[subjectControls.backgroundColor]} />
 
       <PerspectiveCamera
         ref={handleCameraRef}
@@ -273,10 +287,12 @@ export default function AllMyThoughtsAreSoCumulus() {
         fov={20}
       />
 
-      <ambientLight intensity={c.ambientIntensity} />
+      {c.claymation && <ClaySky controls={subjectControls} />}
+      <ambientLight name="clay-ambient" intensity={c.ambientIntensity} />
 
       {c.plIntensity > 0 ? (
         <pointLight
+          name="clay-point"
           position={[c.plPosition.x, c.plPosition.y, c.plPosition.z]}
           decay={c.plDecay}
           distance={c.plDistance}
@@ -284,12 +300,17 @@ export default function AllMyThoughtsAreSoCumulus() {
           castShadow={c.plCastShadow}
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
-          shadow-bias={-0.0002}
+          shadow-bias={-0.0004}
+          shadow-normalBias={0.03}
+          shadow-radius={4}
+          shadow-camera-near={0.5}
+          shadow-camera-far={25}
         />
       ) : null}
 
       {c.spotlightEnabled && c.spotlightIntensity > 0 ? (
         <spotLight
+          name="clay-spot"
           position={[
             c.spotlightPosition.x,
             c.spotlightPosition.y,
@@ -300,6 +321,13 @@ export default function AllMyThoughtsAreSoCumulus() {
           intensity={c.spotlightIntensity}
           color={c.spotlightColor}
           castShadow={c.spotlightCastShadow}
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
+          shadow-bias={-0.0004}
+          shadow-normalBias={0.03}
+          shadow-radius={4}
+          shadow-camera-near={0.5}
+          shadow-camera-far={25}
         />
       ) : null}
 
@@ -334,6 +362,7 @@ export default function AllMyThoughtsAreSoCumulus() {
         fitBounds={shouldFitOrbitBounds}
         margin={boundsMargin}
       />
+      <ClayFront controls={subjectControls} />
       {c.environmentIntensity > 0 ? (
         <Environment
           preset="studio"

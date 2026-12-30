@@ -129,6 +129,7 @@ function TileLayer({ geometry, material, positions }) {
 
   return (
     <instancedMesh
+      name="SidewalkSlab"
       ref={meshRef}
       args={[geometry, material, positions.length]}
       castShadow

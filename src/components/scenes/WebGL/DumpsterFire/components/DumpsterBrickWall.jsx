@@ -109,7 +109,10 @@ function BrickWallBatch({ batch, onCollisionEnter }) {
 // knock them about.
 export default function DumpsterBrickWall({ config, onTrashCollision }) {
   const cleanupNonce = useTrashBlasterStore((s) => s.cleanupNonce);
-  const variants = useCinderblocks(config.brickWallTintColor ?? '#a35245');
+  const variants = useCinderblocks(
+    config.brickWallTintColor ?? '#a35245',
+    config.clayLook && !config.stationary
+  );
   const blocks = useMemo(
     () => layoutWall(config),
     [
@@ -153,7 +156,7 @@ export default function DumpsterBrickWall({ config, onTrashCollision }) {
     <group position={config.position ?? [0, 0, 0]}>
       {wallBatches.map((batch) => (
         <BrickWallBatch
-          key={`${cleanupNonce}-${batch.key}-${batch.instances.length}`}
+          key={`${cleanupNonce}-${batch.key}-${batch.instances.length}-${batch.geometry.uuid}`}
           batch={batch}
           onCollisionEnter={onTrashCollision}
         />

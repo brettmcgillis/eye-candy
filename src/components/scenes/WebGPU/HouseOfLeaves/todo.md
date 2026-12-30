@@ -15,6 +15,7 @@ Plan: `plans/houseOfLeaves/house-of-leaves-scene.md`.
 
 - [ ] take a look at https://ttillberg.github.io/codevember-2026/27/ for AMAZING atmosphere, hand torch etc.
 - [ ] Check out this https://afterlight-piscine-des-ormes.openai.chatgpt.site/ for another amazing atmostphere
+- [ ] take a look at https://project-backdoor.dimillian.chatgpt.site/ for another great example of liminal space, endless interior, and realistic indoor atmosphere
 
 ## // Presets
 

@@ -212,6 +212,30 @@ the workbench's **Save as scene preset** expands the frozen scene base and the
 generation into a new literal entry. Existing presets never inherit current
 schema defaults (`docs/scene-presets.md`).
 
+### ClayFire64
+
+This Free Play preset starts from Default. Under Scene → Clay, Clay look
+keeps the original catalog meshes and printed artwork for both placed and
+thrown trash. The dumpster and pavement keep their image textures on softened,
+hand-pressed copies of their original meshes. The collider shapes stay
+unchanged. WebGL uses the kit's plasticine shader. The WebGPU capture stage
+uses a node material with procedural dents. Both share the clay blocks,
+flames and smoke puffs.
+
+Clay amount (0–2, 1.35 in ClayFire64) adjusts the depth and shading of the
+surface marks on the street, objects, flame and smoke. In WebGL it also
+sets the strength of the wax shading and stop-motion boil. Zero keeps
+the sculpted shapes. Turn off Clay look to restore the original scene.
+Adjusting the amount reuses the meshes and leaves physics intact.
+
+Malleable Clay lets a tap compress one movable brick or trash item. Drag
+to throw, or use Space to fire. A hard collision flattens the object along
+the local axis closest to the contact normal. Deform Colliders is off by
+default. Turning it on resizes boxes and rebuilds convex hulls on those
+events, preserving mass. Changing either physics switch clears the
+deformations, as do cleanup and reuse of a projectile slot. The physics
+switches apply only in Free Play.
+
 ### DumpsterFire64
 
 Open `/dumpsterFire?game=64&ig=post&noLeva` for the title screen. The

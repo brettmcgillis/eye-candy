@@ -25,6 +25,7 @@ const haloOptions = Object.fromEntries(
         group += '.Placement';
       else if (
         [
+          'ringsSetPalette',
           'ringsPalette',
           'ringsPaletteExact',
           'ringsStart',
@@ -34,6 +35,8 @@ const haloOptions = Object.fromEntries(
           'ringsBlack',
           'ringsBlue',
           'ringsLightblue',
+          'ringsColorStep',
+          'ringsColorStepSpeed',
         ].includes(key)
       )
         group += '.Colour';
@@ -55,7 +58,8 @@ export const cumulusFolders = createSchemaFolders({
   ),
   folders: { halo: 'Halo' },
   controls: {
-    ringsPalette: { options: PALETTE_NAMES },
+    ringsPalette: { options: ['None', ...PALETTE_NAMES] },
+    ringsSetPalette: { options: ['None', ...PALETTE_NAMES] },
   },
 });
 

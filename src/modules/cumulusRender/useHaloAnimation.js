@@ -17,6 +17,7 @@ import { radians } from '@utils/math';
  * @returns {React.RefObject}
  */
 export default function useHaloAnimation({
+  clay = false,
   animate = true,
   speed = 33,
   wobble = false,
@@ -40,8 +41,14 @@ export default function useHaloAnimation({
 
     const hasBaseRotationChanged = baseRotationXRef.current !== baseRotationX;
 
+    const time = clay
+      ? Math.floor(clock.elapsedTime * 12) / 12
+      : clock.elapsedTime;
+    const step = clay
+      ? time - Math.floor((clock.elapsedTime - delta) * 12) / 12
+      : delta;
     if (animate) {
-      ref.current.rotation.z += speed * 0.1 * delta;
+      ref.current.rotation.z += speed * 0.1 * step;
     }
 
     if (!wobble) {
@@ -56,7 +63,7 @@ export default function useHaloAnimation({
       baseRotationXRef.current = baseRotationX;
     }
 
-    const degrees = Math.sin(clock.elapsedTime * wobbleSpeed) * wobbleAngle;
+    const degrees = Math.sin(time * wobbleSpeed) * wobbleAngle;
     ref.current.rotation.x = baseRotationXRef.current + radians(degrees);
     wasWobblingRef.current = true;
   });

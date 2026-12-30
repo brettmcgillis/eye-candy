@@ -330,7 +330,7 @@ turned each suspension into a low second, the bass glided up to a 5th through
 every semitone, and cell notes rang on across the next chord. A note struck
 as a barline glide began picked from the outgoing chord, and the release
 check skipped glides already under way. Audit it the way this was fixed:
-sample every 20ms, and count ringing notes a half step from a *settled* pad
+sample every 20ms, and count ringing notes a half step from a _settled_ pad
 voice. Rounding a voice mid-glide reports the slide itself as a clash. That
 audit went from about 13,000 half-step hits to 250, all at glide edges, and
 whole-step crowding from about 22,000 to 89.

@@ -1,4 +1,5 @@
 export * from './renderOptions.mjs';
+export * from './clayPerformance.mjs';
 export { HALO_PRESET_ORDER, PRESETS } from './presets';
 export {
   PALETTES,

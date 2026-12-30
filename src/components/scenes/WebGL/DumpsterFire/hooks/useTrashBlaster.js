@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { useFrame, useThree } from '@react-three/fiber';
-import { useRapier } from '@react-three/rapier';
+import { useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 
 import * as THREE from 'three';
 
+import createClayPhysics from '../utils/clayPhysics';
 import {
-  DEFAULT_SHOT_TUNING,
   INSTANCED_TRASH_POOL_META,
   POINTER_TAP_THRESHOLD,
   SHOT_ASSET_OPTIONS,
@@ -208,9 +208,29 @@ function hasActiveShotBodies(shotBodiesMap) {
   );
 }
 
-export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
+export default function useTrashBlaster(
+  shotConfig,
+  clayRef,
+  malleable,
+  deformColliders
+) {
   const { camera, gl } = useThree();
-  const { rapier } = useRapier();
+  const { rapier, rigidBodyStates } = useRapier();
+  const cleanup = useTrashBlasterStore((s) => s.cleanupNonce);
+  useLayoutEffect(() => {
+    if (!malleable) return undefined;
+    const clay = createClayPhysics(
+      { rapier, rigidBodyStates },
+      deformColliders
+    );
+    const controller = clayRef;
+    controller.current = clay;
+    return () => {
+      controller.current = null;
+      clay.clear();
+    };
+  }, [malleable, deformColliders, cleanup, clayRef, rapier, rigidBodyStates]);
+  useBeforePhysicsStep(() => clayRef.current?.flush());
   const cameraRef = useRef(camera);
   const pointerDownRef = useRef(null);
   const shotConfigRef = useRef(shotConfig);
@@ -252,6 +272,7 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
   const launchShot = useCallback(
     (body, shot, quaternion) => {
       const [x, y, z] = shot.position;
+      clayRef.current?.reset(body);
       const [vx, vy, vz] = shot.velocity;
       const [sx, sy, sz] = shot.spin;
 
@@ -281,7 +302,7 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
         speed,
       });
     },
-    [emitThrow, markThrowableSpawned, playWhoosh, rapier]
+    [clayRef, emitThrow, markThrowableSpawned, playWhoosh, rapier]
   );
 
   const beginWindUp = useCallback(
@@ -629,6 +650,10 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
             !pointerDown.interaction.started &&
             distance <= POINTER_TAP_THRESHOLD
           ) {
+            if (clayRef.current) {
+              clayRef.current.tap(pointerDown.interaction);
+              return;
+            }
             fireShot(
               getNormalizedPointerPosition(
                 event.clientX,
@@ -707,7 +732,7 @@ export default function useTrashBlaster(shotConfig = DEFAULT_SHOT_TUNING) {
       window.removeEventListener('blur', cancelInteraction);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [fireShot, gl, rapier, setPointerInteractionActive]);
+  }, [clayRef, fireShot, gl, rapier, setPointerInteractionActive]);
 
   return { shotBodiesRef };
 }

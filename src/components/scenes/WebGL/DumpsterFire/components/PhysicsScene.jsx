@@ -1,6 +1,8 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 
 import { CuboidCollider, Physics, RigidBody } from '@react-three/rapier';
+
+import { ClaySet } from '@modules/dumpsterFireRender';
 
 import useGame from '../hooks/useGame';
 import {
@@ -155,8 +157,10 @@ const PhysicsScene = React.memo(function PhysicsScene({
   );
   const sidewalkCollider = getSidewalkColliderShape(sidewalkGroundConfig);
 
+  const clayRef = useRef(null);
   const handleCollision = useCallback(
     (payload) => {
+      clayRef.current?.impact(payload);
       onTrashCollision?.(payload);
       if (!mode) return;
       const body = payload?.rigidBody;
@@ -221,14 +225,16 @@ const PhysicsScene = React.memo(function PhysicsScene({
         </RigidBody>
       )}
 
-      <SceneComposition
-        brickWallConfig={brickWallConfig}
-        dumpsterConfig={dumpsterConfig}
-        generation={generation}
-        onTrashCollision={handleCollision}
-        igniteOnHit={igniteOnHit}
-        onIgnite={onIgnite}
-      />
+      <ClaySet enabled={!mode && generation.clayLook}>
+        <SceneComposition
+          brickWallConfig={brickWallConfig}
+          dumpsterConfig={dumpsterConfig}
+          generation={generation}
+          onTrashCollision={handleCollision}
+          igniteOnHit={igniteOnHit}
+          onIgnite={onIgnite}
+        />
+      </ClaySet>
       {mode && <HitStars />}
       {mode?.lineup && <WallScore />}
       {mode?.challenges && (
@@ -252,10 +258,15 @@ const PhysicsScene = React.memo(function PhysicsScene({
         <LidSlamGame mode={mode} whoosh={shotConfig.whooshEnabled} />
       )}
       {!mode?.cleanup && !mode?.challenges && !mode?.tower && !mode?.lids && (
-        <TrashBlaster
-          shotConfig={shotConfig}
-          onTrashCollision={handleCollision}
-        />
+        <ClaySet enabled={!mode && generation.clayLook}>
+          <TrashBlaster
+            clayRef={clayRef}
+            malleable={!mode && generation.malleableClay}
+            deformColliders={generation.deformColliders}
+            shotConfig={shotConfig}
+            onTrashCollision={handleCollision}
+          />
+        </ClaySet>
       )}
     </Physics>
   );

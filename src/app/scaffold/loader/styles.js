@@ -1,6 +1,7 @@
 import { watercolorStages } from '@modules/painted';
 
 import { TILE, TILE_UNITS, bakeRecipe, tileOrigin } from './brushBake';
+import { CLAY, clayImage, loadClayBake } from './clayBake';
 import { clipReveal } from './drawFrame';
 import { SQ } from './primitives';
 
@@ -258,4 +259,49 @@ const RECIPES = [
   },
 ];
 
-export default [solid, outline, ...RECIPES.map(brushStyle)];
+const CLAY_COLORS = new Map(
+  CLAY.colors.map((color, row) => [color.toLowerCase(), row])
+);
+
+const hash = (a, b = 0) => {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+const jitter = (a, b) => hash(a, b) - 0.5;
+
+const clay = {
+  id: 'clay',
+  label: 'Clay',
+  engine: 'clay',
+  prepare: () => loadClayBake(),
+  draw(ctx, sq, look) {
+    const image = clayImage();
+    if (!image || look === 'sketch') {
+      outline.draw(ctx, sq, 'sketch');
+      return;
+    }
+    const frame = Math.floor(performance.now() * 0.012) % 997;
+    const { tile, poses, tileUnits } = CLAY;
+    const row = CLAY_COLORS.get(String(sq.color).toLowerCase()) ?? 0;
+    const pose = Math.floor(hash(frame) * poses);
+    if (sq.reveal < 1) clipReveal(ctx, sq.reveal);
+    ctx.save();
+    ctx.rotate(jitter(frame, sq.i * 3 + 1) * 0.04);
+    ctx.translate(jitter(frame, sq.i * 3 + 2), jitter(frame, sq.i * 3 + 3));
+    ctx.drawImage(
+      image,
+      sq.i * tile,
+      (row * poses + pose) * tile,
+      tile,
+      tile,
+      -tileUnits / 2,
+      -tileUnits / 2,
+      tileUnits,
+      tileUnits
+    );
+    ctx.restore();
+  },
+};
+
+export default [solid, outline, ...RECIPES.map(brushStyle), clay];

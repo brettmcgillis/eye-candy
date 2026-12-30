@@ -26,6 +26,7 @@ const sections = {
   followWhen: true,
   choices: {
     paletteName: ['None', ...kernel.PALETTES].map((name) => [name, name]),
+    ringsSetPalette: ['None', ...kernel.PALETTES].map((name) => [name, name]),
     ringsPalette: ['None', ...kernel.PALETTES].map((name) => [name, name]),
   },
   fields: { halos: HaloPicker },

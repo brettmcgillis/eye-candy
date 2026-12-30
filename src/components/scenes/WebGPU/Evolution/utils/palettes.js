@@ -1,6 +1,7 @@
 /* eslint-disable no-param-reassign */
 import * as THREE from 'three/webgpu';
 
+import { claySkinMaterial } from './claySkin';
 import { createDotMaterial, createEdgeMaterial } from './ribbonMaterials';
 
 function createHullMaterial() {
@@ -15,7 +16,7 @@ function createHullMaterial() {
 function createPalette() {
   const edge = createEdgeMaterial();
   const dot = createDotMaterial();
-  return { edge, dot, hull: createHullMaterial() };
+  return { edge, dot, clay: claySkinMaterial(), hull: createHullMaterial() };
 }
 
 export function createPalettes() {
@@ -41,6 +42,7 @@ function apply(
   palette.edge.uniforms.width.value = width;
   palette.dot.uniforms.rim.value.set(passive);
   palette.dot.uniforms.radius.value = dot;
+  palette.clay.color.set(face);
   palette.hull.color.set(face);
   palette.hull.opacity = opacity;
 }
@@ -78,6 +80,7 @@ export function disposePalettes(palettes) {
   Object.values(palettes).forEach((p) => {
     p.edge.material.dispose();
     p.dot.material.dispose();
+    p.clay.dispose();
     p.hull.dispose();
   });
 }

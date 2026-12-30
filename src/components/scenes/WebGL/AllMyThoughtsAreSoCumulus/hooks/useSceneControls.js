@@ -34,9 +34,8 @@ export default function useSceneControls() {
       presets: PRESETS,
     });
 
-  const { Animations, Environment, Lighting, Post, Painting } = sceneRigFolders(
-    controlsSnapshotRef.current
-  );
+  const { Animations, Clay, Environment, Lighting, Post, Painting } =
+    sceneRigFolders(controlsSnapshotRef.current);
   const [controls, setControls] = useControls(
     'All My Thoughts Are So Cumulus',
     () => ({
@@ -46,6 +45,7 @@ export default function useSceneControls() {
       Scene: folder(
         {
           Environment,
+          Clay,
           Lighting,
           'Grid Helpers': folder(
             {

@@ -13,6 +13,109 @@ place only. Camera modes, grid helpers and halo scroll stay scene-only.
 Skull and femur stay visible and the float stays off in batches, including
 Universal, until a form pin or typed flag says otherwise.
 
+## Claymation
+
+Claymation coats the original articulated skull and femur in clay.
+The coating is double-sided. The clay bones weld coincident vertices and run
+zero-shrinkage smoothing on interior faces before displacement so split normals
+and scan grit smooth into hand-worked clay with soft thumb dents.
+The cloud sits in the open cranium. The Claymation preset updates
+all five foreground parts at 12 poses per second with soft miniature shadows.
+With the censor enabled, rounded cubes fill the upper left
+quarter in halo space. They stay in halo space as the camera orbits. Each cube takes
+the colour of its radial band in halo space. Pixel Size sets the grid
+spacing. Turning the censor off restores the full ring. Other halo types keep
+their own models and censor panel.
+
+In Scene → Environment, Background colors the hand-pressed clay sky dome and
+its sparse rolled stars and puffs. The sky stays
+outside subject framing and is omitted from transparent captures and plots.
+Skull clay and Femur clay set the two coatings (default ivory `#efe3c6`).
+Cloud colour lives under Cloud. Clay amount (0–2) scales the surface relief,
+coating depth and boil. Zero keeps the modeled shapes. Claymation switches
+the look off or on.
+
+Scene → Clay has separate Sky, Halo, Skull, Femur, Cloud and Censor
+folders. Each adjusts texture scale, relief, fingerprints, smears, surface
+contrast, color variation, shine, waxiness, boil strength and boil fps.
+Higher texture scale packs more detail into the same space. The sky has
+its own swirl-detail scale so thumb drags stay legible independently of the
+broad marbled bands. Skull and Femur each have a coating depth in model units.
+The foreground materials measure texture scale and relief in scene units
+so the smaller models carry the same size of prints. Boil strength controls
+lump displacement and shifts prints and smears each pose. Zero fps freezes that
+part’s stop-motion pose, including cloud drift. Halo spin remains independent.
+The sky has no boil by default. The same keys work as CLI flags, for
+example `--claySkyPrints 2 --clayHaloFps 8 --clayFemurBoil 0`.
+
+Under Halo → Rings → Colour, Set colors and Gradient each remember a
+palette from Gradients & Palettes. Choose None to edit the five band colors
+or the two gradient endpoints. Exact Colors snaps samples to the saved
+stops. Color step (`ringsColorStep`: `off`, `outward`, `inward`) and Steps / sec
+(`ringsColorStepSpeed`, default 4) rotate the built band color list one band per
+step from the stage clock, updating material and clay censor cube colors in
+place in both standard and clay looks. Each band is a separate round tube in a
+shared geometry buffer. With the censor on, each tube spans 270 degrees and has
+a cap at each end. With the censor off, each wraps into a complete torus. No
+vertices are shared between bands.
+
+### Clay front
+
+Scene → Clay → Front rolls the clay look over the standard one. **Clay front**
+scrubs it (1 = all clay). **Play front** loops it: clay arrives over **Front
+seconds**, holds, retreats to the bare look and holds again, in 12 poses per
+second. It crosses the halo, skull, femur and cloud in turn, then the sky from
+the bottom of the frame. `ClayFront` mounts a second subject in the standard
+look and `frontMaterial.js` cuts both against one noisy edge, lifting the clay
+side into a rolled lip. CLI flags: `--clayFront`, `--clayFrontPlay`,
+`--clayFrontSeconds`.
+
+A script that jumps the stage clock renders every tick without pausing; on an
+Intel GPU the clay scene can then lose its WebGL context (black frames).
+Capture in steps of 0.1 s or less.
+
+### Clay moments
+
+Each toggle under Scene → Clay → Moments loops one animation, in 12 poses per
+second from the stage clock (`--clayCloudRain true`, and so on):
+
+- Cloud rain: the halo steps up, the cloud climbs straight out of the skull and
+  rains beads back into it.
+- Eyeballs: an eye swells in the middle of each empty socket without touching
+  bone, then blinks, glances and faces the camera.
+- Halo rebuild: the rings unroll from the outside in and roll back.
+- Thumbprint: an invisible thumb dents the forehead, which springs back. The
+  print is `thumbprint.png` (dark ridges on white, tip upward).
+
+Eye and thumb positions are fixed to the skull at its default rotation.
+
+### Clay performance
+
+Scene → Clay → Performance (`--clayPerformance true`) plays one 44 second loop
+from the moment it is switched on and overrides the moments, the front and the
+colors while it runs. `src/modules/cumulus/clayPerformance.mjs` holds the whole
+timeline as pure functions of time; `usePerformance` lays its current colors
+over the controls just before each frame. Thumb presses change the color scheme
+and stay at least a third of a second apart, because faster full-screen color
+changes can trigger photosensitive seizures.
+
+`node scripts/cumulus-film.mjs` films that same timeline; only its camera is
+separate from the scene. It opens on the app's Figure Eight loader in Clay.
+
+### Tapping the skull
+
+Scene → Clay → Tap skull to print (`claySkullTap`, on in the Claymation preset
+only) presses the thumb where a tap or click lands on the skull and moves
+`clayScheme` on to the next scheme. `useSkullTap` tells a tap from an orbit drag
+and ignores taps on whatever covers the skull. Taps closer than the thumb can
+land and lift are dropped, which also keeps color changes under three a second.
+It rests while the Performance or the clay front is playing.
+
+### Clay color schemes
+
+Scene → Clay → Colour scheme (`--clayScheme primary`) recolors sky, cloud, bone
+and halo together from `claySchemes.mjs`; `preset` keeps the preset's colors.
+
 ## Workbench
 
 Open `/dev/cumulus` (alias `/dev/CumulusCLI`). Included halos are individual

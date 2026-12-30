@@ -4,6 +4,7 @@ import { Cloud, Clouds } from '@react-three/drei';
 
 import { radians } from '@utils/math';
 
+import { ClayCloud } from './ClayParts';
 import PaintedCloud from './PaintedCloud';
 
 const SceneCloud = memo(function SceneCloud({
@@ -39,6 +40,17 @@ const SceneCloud = memo(function SceneCloud({
     [boundsX, boundsY, boundsZ]
   );
 
+  if (paintConfig.claymation)
+    return (
+      <group
+        userData={{ plotCloud: true }}
+        position={cloudPosition}
+        rotation={cloudRotation}
+        scale={scale}
+      >
+        <ClayCloud controls={paintConfig} />
+      </group>
+    );
   if (paintConfig?.paintStyle && paintConfig.paintStyle !== 'original') {
     return <PaintedCloud controls={paintConfig} />;
   }

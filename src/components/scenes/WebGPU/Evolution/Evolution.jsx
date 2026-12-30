@@ -100,6 +100,7 @@ export default function Evolution() {
           framesRef={sim.framesRef}
           layout={sim.layout}
           palettes={palettes}
+          clay={config.clayBeings}
           showDots={config.showDots}
           showFaces={config.showFaces}
         />

@@ -3,13 +3,14 @@ import React from 'react';
 import FireAndSmoke from '@elements/FireAndSmoke/FireAndSmoke';
 import SplineLine from '@elements/Spline/SplineLine';
 import SplinePoints from '@elements/Spline/SplinePoints';
-import { FireLights } from '@modules/dumpsterFireRender';
+import { ClayPlume, FireLights } from '@modules/dumpsterFireRender';
 
 import useTrashBlasterStore from '../hooks/useTrashBlasterStore';
 import { SCENE_ROOT_POSITION } from '../utils/sceneData';
 import FireAudioEmitter from './FireAudioEmitter';
 
 export default function FireAndSmokeLayer({
+  clayLook,
   instances,
   showEffects,
   editSplines,
@@ -50,15 +51,23 @@ export default function FireAndSmokeLayer({
             rotation={instance.rot}
             scale={instance.scale}
           >
-            {showEffects && isVisible ? (
-              <FireAndSmoke
-                controlPoints={instance.controlPoints}
-                {...instance.config}
-                attractorsRef={instanceAttractorsRef}
-                attractorStrength={attractorStrength}
-                attractorRadius={attractorRadius}
-              />
-            ) : null}
+            {showEffects &&
+              isVisible &&
+              (clayLook ? (
+                <ClayPlume
+                  points={instance.controlPoints}
+                  fire={emitsFireLight}
+                  config={instance.config}
+                />
+              ) : (
+                <FireAndSmoke
+                  controlPoints={instance.controlPoints}
+                  {...instance.config}
+                  attractorsRef={instanceAttractorsRef}
+                  attractorStrength={attractorStrength}
+                  attractorRadius={attractorRadius}
+                />
+              ))}
 
             {showEffects &&
             isVisible &&

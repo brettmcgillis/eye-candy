@@ -137,9 +137,17 @@ export default async function createCumulusStage({ canvas, options }) {
       const targetTime = Math.round(seconds * 60) / 60;
       if (targetTime < clock - 1e-6)
         throw new Error('Reload the generation before rewinding its clock');
-      while (clock < targetTime - 1e-7) {
-        clock = Math.round(clock * 60 + 1) / 60;
-        state.advance(clock, true);
+      // The steps in between only move the simulation; drawing each one cost
+      // six renders per captured pose.
+      const { render } = renderer;
+      renderer.render = () => {};
+      try {
+        while (clock < targetTime - 1e-7) {
+          clock = Math.round(clock * 60 + 1) / 60;
+          state.advance(clock, true);
+        }
+      } finally {
+        renderer.render = render;
       }
       state.advance(clock, true);
     },
@@ -162,15 +170,21 @@ export default async function createCumulusStage({ canvas, options }) {
     },
     svg(next = view, plotOptions = options) {
       stage.draw(next);
-      return plotFrame({
-        camera: state.camera,
-        inks,
-        options: plotOptions,
-        renderer,
-        scene: state.scene,
-        subject: subjectRef.current,
-        target: next.target,
-      });
+      const sky = state.scene.getObjectByName('ClaySky');
+      if (sky) sky.visible = false;
+      try {
+        return plotFrame({
+          camera: state.camera,
+          inks,
+          options: plotOptions,
+          renderer,
+          scene: state.scene,
+          subject: subjectRef.current,
+          target: next.target,
+        });
+      } finally {
+        if (sky) sky.visible = true;
+      }
     },
     resize(width, height) {
       renderer.setSize(width, height, false);

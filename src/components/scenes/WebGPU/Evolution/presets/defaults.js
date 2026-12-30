@@ -44,6 +44,7 @@ const SCENE_DEFAULTS = {
   faceOpacity: 0.45,
   lineWidth: 0.028,
   dotSize: 0.04,
+  clayBeings: false,
   showDots: true,
   showFaces: true,
   goalColor: '#e3123b',

@@ -5,10 +5,12 @@ import SmokeVolumeMesh from '@elements/Smoke/SmokeVolumeMesh';
 import VolumetricSmokeParticles from '@elements/Smoke/VolumetricSmokeParticles';
 import SplineLine from '@elements/Spline/SplineLine';
 import SplinePoints from '@elements/Spline/SplinePoints';
+import { ClayPlume } from '@modules/dumpsterFireRender';
 
 import { SCENE_ROOT_POSITION } from '../utils/sceneData';
 
 export default function ParticleSmokeLayer({
+  clayLook,
   splines,
   splineConfigs,
   showEffects,
@@ -59,7 +61,10 @@ export default function ParticleSmokeLayer({
             rotation={spline.rot}
             scale={spline.scale}
           >
-            {showParticleSmoke ? (
+            {clayLook && showEffects && isVisible ? (
+              <ClayPlume points={points} config={mergedConfig} wisp />
+            ) : null}
+            {!clayLook && showParticleSmoke ? (
               <SmokeParticles
                 key={`${splineConfig.name ?? 'particle-smoke'}-${(
                   spline.pos ?? []
@@ -74,7 +79,7 @@ export default function ParticleSmokeLayer({
               />
             ) : null}
 
-            {showVolumetricSmoke ? (
+            {!clayLook && showVolumetricSmoke ? (
               <VolumetricSmokeParticles
                 points={positions}
                 pointRotations={rotations}

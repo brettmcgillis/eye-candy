@@ -1,1 +1,0 @@
-import{p as i,P as n}from"./index-Dl_26TBq.js";import{c as o}from"./index-CXV8PDQm.js";function s(e,t={}){return o({label:e,keys:[...n,...Object.keys(t)],options:{...i(),...t},folders:{painting:"Painting"}})}export{s as c};

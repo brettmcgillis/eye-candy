@@ -5,6 +5,9 @@ import { useGLTF } from '@react-three/drei';
 import useMaterialVariants from '@hooks/useMaterialVariants';
 import { modelFile } from '@utils/appUtils';
 
+// The model splits these bones over two meshes that share an edge.
+const SPLIT_BONES = { Ethmoid_1: 'Ethmoid', Left_maxilla_1: 'Left_maxilla' };
+
 export default function Skull({
   geometryTransform = null,
   materialTransform = null,
@@ -74,12 +77,13 @@ export default function Skull({
         names.map((name) => [name, nodes[name].geometry])
       );
     }
-    const cache = new Map();
+    const bones = Object.groupBy(names, (name) => SPLIT_BONES[name] ?? name);
     return Object.fromEntries(
-      names.map((name) => {
-        const src = nodes[name].geometry;
-        if (!cache.has(src)) cache.set(src, geometryTransform(src));
-        return [name, cache.get(src)];
+      Object.values(bones).flatMap((pieces) => {
+        const shaped = geometryTransform(
+          pieces.map((name) => nodes[name].geometry)
+        );
+        return pieces.map((name, i) => [name, shaped[i]]);
       })
     );
   }, [boneSources, geometryTransform, nodes]);

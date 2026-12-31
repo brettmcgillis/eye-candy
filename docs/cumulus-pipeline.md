@@ -91,16 +91,18 @@ Eye and thumb positions are fixed to the skull at its default rotation.
 
 ### Clay performance
 
-Scene → Clay → Performance (`--clayPerformance true`) plays one 44 second loop
-from the moment it is switched on and overrides the moments, the front and the
-colors while it runs. `src/modules/cumulus/clayPerformance.mjs` holds the whole
+Scene → Clay → Performance (`--clayPerformance true`) plays one 56 second loop
+from the moment it is switched on and overrides the front, the halo rebuild, the
+thumbprint and the colors while it runs. Clay arrives and leaves in the bare
+scene's own colors (`clayScheme: cumulus`), so only the material changes. `src/modules/cumulus/clayPerformance.mjs` holds the whole
 timeline as pure functions of time; `usePerformance` lays its current colors
 over the controls just before each frame. Thumb presses change the color scheme
 and stay at least a third of a second apart, because faster full-screen color
 changes can trigger photosensitive seizures.
 
 `node scripts/cumulus-film.mjs` films that same timeline; only its camera is
-separate from the scene. It opens on the app's Figure Eight loader in Clay.
+separate from the scene: a cut of moving shots, drawn 24 times a second
+while the clay holds each pose for two frames. It opens on the app's Figure Eight loader in Clay.
 
 ### Tapping the skull
 

@@ -4,10 +4,10 @@ import Skull from '@elements/Skull/Skull';
 import { usePaintMaterialTransform } from '@modules/paintedRender';
 import { radians } from '@utils/math';
 
-import useBoneCoating, { smoothBoneGeometry } from './clayBones';
+import useBoneCoating, { smoothBonePieces } from './clayBones';
 
-const smoothSkull = (geo) =>
-  smoothBoneGeometry(geo, { iterations: 12, pinBoundaries: true });
+const smoothSkull = (pieces) =>
+  smoothBonePieces(pieces, { iterations: 12, pinBoundaries: true });
 
 const SceneSkull = memo(function SceneSkull({
   paintConfig,

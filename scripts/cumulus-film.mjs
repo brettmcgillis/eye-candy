@@ -1,24 +1,30 @@
 #!/usr/bin/env node
 
 /* eslint-disable import/no-extraneous-dependencies, no-await-in-loop, no-restricted-syntax */
-// "All My Thoughts Are So Claymation": 47 s, 1440x2560, loops.
-//   node scripts/cumulus-film.mjs --preview      one still per shot
+// "All My Thoughts Are So Claymation": 58 s, 1440x2560, loops.
+//   node scripts/cumulus-film.mjs --preview      a sheet of stills
 //   node scripts/cumulus-film.mjs --draft        a small, quick cut to judge motion
 //   node scripts/cumulus-film.mjs                the whole film
-// Each shot is written as PNG frames; a finished shot is skipped on a rerun, so
-// delete its folder (or pass --redo <shot,shot>) to render it again.
+// --date 2026-12-31 sets the overlay's date, which is otherwise today's.
+// Each part is written as PNG frames; a finished part is skipped on a rerun, so
+// delete its folder (or pass --redo <part,part>) to render it again.
 import { spawnSync } from 'node:child_process';
-import { copyFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 
-import {
-  PERFORMANCE,
-  PRESSES,
-} from '../src/modules/cumulus/clayPerformance.mjs';
+import { PERFORMANCE } from '../src/modules/cumulus/clayPerformance.mjs';
 import createBrowser from './lib/cumulusBrowser.mjs';
 import { loadKernel, parseCli } from './lib/cumulusRender.mjs';
 import { encodeFrame, overlayFor } from './lib/generatorCli.mjs';
+import { REPO_ROOT } from './lib/loadModules.mjs';
 import { sceneIconFile } from './lib/sceneIcons.mjs';
 
 const FPS = 24;
@@ -37,7 +43,7 @@ const only = value('--only', null)?.split(',');
 const preview = args.includes('--preview');
 const draft = args.includes('--draft');
 const redo = value('--redo', '').split(',');
-const out = path.resolve(value('--out', 'output/cumulus-claymation'));
+const out = path.resolve(value('--out', 'output/cumulus-to-claymation'));
 const size =
   preview || draft
     ? { width: 360, height: 640 }
@@ -46,114 +52,206 @@ const size =
 const reuse = !preview && (!draft || args.includes('--redo'));
 const kind = (preview && 'preview') || (draft && 'draft') || 'frames';
 
-const view = (azimuth, elevation, zoom, x = 0, y = 0, z = 0) => ({
-  cameraAzimuth: azimuth,
-  cameraElevation: elevation,
-  cameraZoom: zoom,
-  cameraPanX: x,
-  cameraPanY: y,
-  cameraPanZ: z,
+// Where the camera looks from: degrees round and up, how far, and at what.
+const at = (azimuth, elevation, distance, [x, y, z]) => ({
+  azimuth,
+  elevation,
+  distance: Math.log(distance),
+  x,
+  y,
+  z,
 });
+const BROW = [-0.1, 0.8, 0.7];
+const FACE = [-0.08, 0.5, 0.5];
+const WHOLE = [0, 0.7, -0.3];
+const HOLE = [0, 1.45, -1];
+const OPEN = at(20, 8, 29, [0.15, 0.7, -0.3]);
 
-// Eased travel along a smooth curve through `keys`, spread evenly over the shot.
-const move =
-  (...keys) =>
-  (p) => {
-    const at = p * p * (3 - 2 * p) * (keys.length - 1);
-    const i = Math.min(Math.floor(at), keys.length - 2);
-    const t = at - i;
-    const [before, from, to, after] = [i - 1, i, i + 1, i + 2].map(
-      (k) => keys[Math.max(0, Math.min(k, keys.length - 1))]
-    );
-    return Object.fromEntries(
-      Object.keys(from).map((key) => {
-        const [a, b, c, d] = [before[key], from[key], to[key], after[key]];
-        const curve =
-          2 * b +
-          (c - a) * t +
-          (2 * a - 5 * b + 4 * c - d) * t ** 2 +
-          (3 * b - a - 3 * c + d) * t ** 3;
-        return [key, curve / 2];
-      })
-    );
-  };
-
-const OPEN = view(22, 8, 0.85);
-const HERO = view(-38.5, 19, 1.25);
-const FACE = view(0, 2, 3.5, -0.48, -0.22);
-const HOLE = [-0.4, 0.9, -0.4];
-
-const hold = (at) => () => at;
-
-// One jump closer with every press.
-const RAPID = PRESSES.filter((at) => at >= 24);
-const punchIn = (p, t) => {
-  const i = Math.max(
-    0,
-    RAPID.findLastIndex((at) => at <= t + 0.01)
+// The cut: when each shot starts and the marks its camera passes, as
+// [seconds, view]. Shots never ease in or out, so they cut on the move.
+const CUTS = [
+  {
+    // Cumulus turning to clay, one unbroken arc.
+    from: 0,
+    marks: [
+      [-1, OPEN],
+      [1.5, at(17, 8, 26.5, WHOLE)],
+      [6, at(-16, 13, 19, WHOLE)],
+      [10.5, at(-34, 14, 11.2, [0, 0.95, -0.5])],
+    ],
+    smooth: 2,
+  },
+  {
+    // Along the coils of the halo.
+    from: 9.75,
+    marks: [
+      [9.75, at(18, -8, 5.4, [0.95, 1.9, -0.5])],
+      [12, at(-4, -2, 5.4, [-0.7, 2.15, -0.35])],
+    ],
+  },
+  {
+    // In on the brow for the first press.
+    from: 12,
+    marks: [
+      [12, at(-10, 6, 9, BROW)],
+      [15, at(6, 3, 5.8, BROW)],
+    ],
+  },
+  {
+    // Sweeping round the whole piece.
+    from: 15,
+    marks: [
+      [15, at(-46, 12, 15.4, WHOLE)],
+      [18, at(6, 5, 13.4, WHOLE)],
+    ],
+  },
+  {
+    // Up the femur to the face.
+    from: 18,
+    marks: [
+      [18, at(28, -4, 6.7, [1.3, 0.55, -0.7])],
+      [21, at(16, 2, 7.7, FACE)],
+    ],
+  },
+  {
+    // Low, looking up past the jaw at the halo.
+    from: 21,
+    marks: [
+      [21, at(-22, -16, 8.3, [-0.05, 0.75, 0.2])],
+      [23.5, at(-12, -10, 12.5, [0, 1, -0.3])],
+    ],
+  },
+  {
+    // The halo coming apart, from below: it faces down and forward.
+    from: 23.5,
+    marks: [
+      [23.5, at(28, -8, 12.5, [0, 1.35, -0.6])],
+      [27, at(6, -2, 10.5, [0, 1.2, -0.4])],
+    ],
+  },
+  {
+    // Close over the hole as the first rings are laid.
+    from: 27,
+    marks: [
+      [27, at(-30, -7, 7.6, [-0.15, 1.6, -0.8])],
+      [29.75, at(-12, -5, 9.4, [0, 1.6, -0.8])],
+    ],
+  },
+  {
+    // Out and round as the rest go down.
+    from: 29.75,
+    marks: [
+      [29.75, at(34, -18, 9, [0, 1.5, -0.9])],
+      [32.75, at(-8, 6, 15.5, WHOLE)],
+    ],
+  },
+  {
+    from: 32.25,
+    marks: [
+      [32.25, at(12, 4, 6.4, BROW)],
+      [34.75, at(-4, 8, 10.2, [-0.05, 1, 0])],
+    ],
+  },
+  {
+    // Down through the gradient as it steps outward.
+    from: 34.75,
+    marks: [
+      [34.75, at(-34, -22, 10, HOLE)],
+      [37.25, at(-8, -3, 6.6, [0, 1.8, -0.7])],
+    ],
+  },
+  {
+    from: 37.25,
+    marks: [
+      [37.25, at(38, 6, 15, WHOLE)],
+      [39.75, at(-6, 10, 12.8, WHOLE)],
+    ],
+  },
+  {
+    from: 39.75,
+    marks: [
+      [39.75, at(-24, -8, 7, FACE)],
+      [42.25, at(-6, 0, 6.1, BROW)],
+    ],
+  },
+  {
+    // Along the coils again, the other way.
+    from: 42.25,
+    marks: [
+      [42.25, at(-16, -10, 5.8, [-0.7, 2.1, -0.4])],
+      [45.25, at(14, -4, 6.7, [0.95, 1.7, -0.7])],
+    ],
+  },
+  {
+    // The last press, then clay back to cumulus on the opening frame.
+    from: 45.25,
+    marks: [
+      [45.25, at(-18, 6, 8.6, [-0.05, 0.8, 0.2])],
+      [49, at(4, 11, 18.5, WHOLE)],
+      [54, OPEN],
+    ],
+    smooth: 2,
+  },
+];
+const mix = (a, b, p) =>
+  Object.fromEntries(
+    Object.keys(a).map((key) => [key, a[key] + (b[key] - a[key]) * p])
   );
-  const near = i / (RAPID.length - 1);
-  return view(
-    (i % 2 ? 14 : -14) * (1 - near * 0.6),
-    6 + near * 4,
-    1.35 + near * 2.9,
-    -0.3 - near * 0.18,
-    -0.05 * near
-  );
-};
 
-// Each shot films the scene's Performance from one second to another. The
-// camera is mostly locked and cuts; the clay does the moving. `poses` is new
-// pictures per second: 12 holds each for two frames.
-const SHOTS = [
-  {
-    name: 'bare',
-    until: PERFORMANCE.frontOn[0],
-    poses: 24,
-    camera: move(OPEN, HERO),
-  },
-  {
-    name: 'front',
-    until: PERFORMANCE.frontOn[1] + 0.25,
-    camera: move(HERO, view(5, 4, 1.8, -0.2), view(40, 4, 1.4)),
-  },
-  {
-    name: 'wake',
-    until: 10,
-    camera: hold(view(0, 0, 5.4, -0.48, -0.3)),
-  },
-  { name: 'look', until: 11.75, camera: hold(FACE) },
-  { name: 'lift', until: 13.75, camera: hold(view(-18, -10, 1.7)) },
-  {
-    name: 'unimpressed',
-    until: 16,
-    camera: hold(view(0, 3, 2.5, -0.45, 0.1)),
-  },
-  { name: 'settle', until: 18, camera: hold(view(-34, 6, 1.45)) },
-  { name: 'press', until: 20.25, camera: hold(view(-3, 6, 3.1, -0.48, -0.1)) },
-  { name: 'worlds', until: 24.17, camera: hold(view(-20, 8, 1.5)) },
-  { name: 'rapid', until: PERFORMANCE.unroll, camera: punchIn },
-  { name: 'gone', until: 32.25, camera: hold(view(6, 0, 2.5, -0.45, 0.1)) },
-  {
-    // The one big move: out through the hole as the halo grows around it.
-    name: 'regrow',
-    until: PERFORMANCE.gradientsEnd,
-    camera: move(
-      view(-34, -14, 4.6, ...HOLE),
-      view(-24, -12, 2.7, -0.4, 0.7, -0.35),
-      view(4, -4, 1.55, -0.3, 0.1),
-      view(12, 6, 1.75, -0.3)
-    ),
-  },
-  { name: 'farewell', until: 40.42, camera: hold(FACE) },
-  {
-    name: 'back',
-    until: PERFORMANCE.length,
-    camera: move(view(-22, 6, 1.7, -0.3), OPEN),
-  },
-].map((shot, i, all) => {
-  const start = i ? all[i - 1].until : 0;
-  return { ...shot, start, seconds: shot.until - start };
+// A straight run between marks, carried on past the first and last of them.
+function markAt(marks, t) {
+  const next = marks.findIndex(([when]) => when > t);
+  const i = Math.max(1, next < 0 ? marks.length - 1 : next);
+  const [[from, a], [to, b]] = [marks[i - 1], marks[i]];
+  return mix(a, b, (t - from) / (to - from));
+}
+
+// The view at `t`, averaged over `smooth` seconds either side so a path rounds
+// its marks without slowing for them.
+function cameraAt(t) {
+  const { marks, smooth = 0 } = CUTS.findLast(({ from }) => from <= t + 1e-6);
+  const rest = marks.at(-1)[1] === OPEN ? marks.at(-1)[0] : Infinity;
+  const sum = { azimuth: 0, elevation: 0, distance: 0, x: 0, y: 0, z: 0 };
+  let weights = 0;
+  for (let i = -40; i <= 40; i += 1) {
+    const weight = (1 + Math.cos((Math.PI * i) / 41)) / 2;
+    const look = markAt(marks, Math.min(rest, t + (i / 40) * smooth));
+    weights += weight;
+    Object.keys(sum).forEach((key) => {
+      sum[key] += look[key] * weight;
+    });
+  }
+  return Object.fromEntries(
+    Object.entries(sum).map(([key, total]) => [key, total / weights])
+  );
+}
+
+function aim(frame, t) {
+  const { azimuth, elevation, distance, x, y, z } = cameraAt(t);
+  const [a, e] = [azimuth, elevation].map((d) => (d * Math.PI) / 180);
+  const away = Math.exp(distance);
+  const target = [x, y, z];
+  const eye = [
+    x + Math.sin(a) * Math.cos(e) * away,
+    y + Math.sin(e) * away,
+    z + Math.cos(a) * Math.cos(e) * away,
+  ];
+  return { ...frame, eye, target, up: [0, 1, 0], near: 0.1, far: 200 };
+}
+
+// Drawn in parts only so a rerun can resume; they need not match the cuts.
+const PART_SECONDS = 7;
+const SHOTS = Array.from(
+  { length: Math.ceil(PERFORMANCE.length / PART_SECONDS) },
+  (_, i) => ({
+    name: `part-${i + 1}`,
+    start: i * PART_SECONDS,
+    seconds: Math.min(PART_SECONDS, PERFORMANCE.length - i * PART_SECONDS),
+  })
+);
+const STILLS = CUTS.flatMap(({ from }, i) => {
+  const until = (CUTS[i + 1]?.from ?? PERFORMANCE.length) - 0.05;
+  return [0.02, 0.5, 1].map((p) => from + (until - from) * p);
 });
 
 // A lost WebGL context leaves every later capture black.
@@ -168,38 +266,30 @@ const pad = (n) => String(n).padStart(5, '0');
 
 async function drawShot(browser, thoughts, options, overlay, shot) {
   const folder = path.join(out, kind, shot.name);
-  const poses = shot.poses ?? 12;
-  const count = Math.round(shot.seconds * poses);
   await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true });
-
-  const timeOf = (i) => shot.start + i / poses + 0.001;
-  const configFor = (i) => ({
+  const config = {
     ...options,
     ...thoughts.presetPins('Claymation'),
     clayPerformance: true,
-    ...shot.camera(count > 1 ? i / (count - 1) : 0, timeOf(i)),
-  });
-  const wanted = preview
-    ? [0, 0.35, 0.65, 1].map((p) => Math.round(p * (count - 1)))
-    : [...Array(count).keys()];
-  const bounds = await browser.load({ config: configFor(0), name: shot.name });
-  for (const i of wanted) {
-    const frame = await browser.capture(
-      thoughts.frameThought({ bounds, config: configFor(i), options }),
-      timeOf(i)
+  };
+  const times =
+    shot.stills ??
+    Array.from(
+      { length: Math.round(shot.seconds * FPS) },
+      (_, i) => shot.start + i / FPS
     );
+  const bounds = await browser.load({ config, name: shot.name });
+  const framed = thoughts.frameThought({ bounds, config, options });
+  for (const [i, t] of times.entries()) {
+    const frame = await browser.capture(aim(framed, t), t + 0.001);
     if (lost(frame)) throw new Error(`${shot.name}: WebGL context lost`);
-    const png = await encodeFrame(frame, 'png', overlay);
-    const first = path.join(folder, `${pad(i * (FPS / poses))}.png`);
-    await writeFile(first, png);
-    for (let held = 1; !preview && held < FPS / poses; held += 1) {
-      await copyFile(
-        first,
-        path.join(folder, `${pad(i * (FPS / poses) + held)}.png`)
-      );
-    }
-    process.stdout.write(`${shot.name} ${i + 1}/${count}\n`);
+    await writeFile(
+      path.join(folder, `${pad(i)}.png`),
+      await encodeFrame(frame, 'png', overlay)
+    );
+    if (i % 12 === 11)
+      process.stdout.write(`${shot.name} ${i + 1}/${times.length}\n`);
   }
   return folder;
 }
@@ -207,8 +297,7 @@ async function drawShot(browser, thoughts, options, overlay, shot) {
 // A fresh browser per shot: the GPU drops the context after a few scene loads.
 async function renderShot(thoughts, options, overlay, shot, attempt = 1) {
   const folder = path.join(out, kind, shot.name);
-  const poses = shot.poses ?? 12;
-  const frames = Math.round(shot.seconds * poses) * (FPS / poses);
+  const frames = Math.round(shot.seconds * FPS);
   const done = await readdir(folder).catch(() => []);
   if (reuse && !redo.includes(shot.name) && done.length === frames)
     return folder;
@@ -224,7 +313,7 @@ async function renderShot(thoughts, options, overlay, shot, attempt = 1) {
   }
 }
 
-async function renderLoader() {
+async function renderLoader(overlay) {
   const folder = path.join(out, kind, 'loader');
   const count = Math.round(LOADER.seconds * FPS) + LOADER.fade;
   const done = await readdir(folder).catch(() => []);
@@ -238,7 +327,10 @@ async function renderLoader() {
   try {
     for (let i = 0; i < count; i += 1) {
       const { data } = await browser.capture(null, i / FPS + 0.001);
-      await writeFile(path.join(folder, `${pad(i)}.png`), data);
+      await writeFile(
+        path.join(folder, `${pad(i)}.png`),
+        await encodeFrame(data, 'png', overlay)
+      );
     }
   } finally {
     await browser.dispose();
@@ -270,10 +362,23 @@ const { options } = await parseCli('still', [
   '--ig',
   'post',
 ]);
-const overlay = overlayFor(sceneIconFile('cumulus'), options);
+const overlay = {
+  ...overlayFor(sceneIconFile('cumulus'), {
+    ...options,
+    version: JSON.parse(
+      await readFile(path.join(REPO_ROOT, 'package.json'), 'utf8')
+    ).version,
+  }),
+  // Fixed for the whole run, which can cross midnight.
+  date: new Date(
+    `${value('--date', new Date().toLocaleDateString('sv'))}T12:00`
+  ),
+};
 const { thoughts } = await loadKernel();
 const folders = [];
-const shots = SHOTS.filter(({ name }) => !only || only.includes(name));
+const shots = preview
+  ? [{ name: 'stills', stills: STILLS }]
+  : SHOTS.filter(({ name }) => !only || only.includes(name));
 const began = Date.now();
 for (const shot of shots) {
   folders.push(await renderShot(thoughts, options, overlay, shot));
@@ -283,31 +388,23 @@ for (const shot of shots) {
 }
 
 if (preview) {
-  const rows = await Promise.all(
-    folders.map(async (folder) =>
-      Promise.all(
-        (await readdir(folder))
-          .sort()
-          .map((file) =>
-            sharp(path.join(folder, file)).resize(216, 384).toBuffer()
-          )
-      )
-    )
-  );
+  const files = (await readdir(folders[0])).sort();
   await sharp({
     create: {
-      width: 3 * 900,
-      height: Math.ceil(rows.length / 3) * 390,
+      width: 8 * 219,
+      height: Math.ceil(files.length / 8) * 390,
       channels: 3,
       background: '#000',
     },
   })
     .composite(
-      rows.flatMap((tiles, r) =>
-        tiles.map((input, i) => ({
-          input,
-          left: (r % 3) * 900 + i * 219,
-          top: Math.floor(r / 3) * 390,
+      await Promise.all(
+        files.map(async (file, i) => ({
+          input: await sharp(path.join(folders[0], file))
+            .resize(216, 384)
+            .toBuffer(),
+          left: (i % 8) * 219,
+          top: Math.floor(i / 8) * 390,
         }))
       )
     )
@@ -327,7 +424,7 @@ if (preview) {
     for (const [n, file] of frames.entries())
       await copyFile(file, path.join(all, `${pad(n)}.png`));
   } else {
-    const loader = await renderLoader();
+    const loader = await renderLoader(overlay);
     const lead = (await readdir(loader))
       .sort()
       .map((file) => path.join(loader, file));
@@ -335,7 +432,6 @@ if (preview) {
     const total = solo + frames.length;
     for (let n = 0; n < total; n += 1) {
       const file = path.join(all, `${pad(n)}.png`);
-      const left = total - n;
       if (n < solo) await copyFile(lead[n], file);
       else if (n < lead.length)
         await blend(
@@ -344,20 +440,12 @@ if (preview) {
           1 - (n - solo + 1) / (LOADER.fade + 1),
           file
         );
-      // Dissolves back into the loader's first frame, so the film loops.
-      else if (left <= LOADER.fade)
-        await blend(
-          frames[n - solo],
-          lead[0],
-          1 - left / (LOADER.fade + 1),
-          file
-        );
       else await copyFile(frames[n - solo], file);
     }
   }
   const film = path.join(
     out,
-    draft ? 'draft.mp4' : 'all-my-thoughts-are-so-claymation.mp4'
+    draft ? 'draft.mp4' : 'cumulus-to-claymation.mp4'
   );
   const { status } = spawnSync(
     'ffmpeg',

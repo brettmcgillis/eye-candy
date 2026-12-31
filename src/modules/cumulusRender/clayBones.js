@@ -1,15 +1,170 @@
 import { useCallback } from 'react';
 
-import { BufferGeometry, DoubleSide } from 'three';
-import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BufferAttribute, BufferGeometry, DoubleSide } from 'three';
+import {
+  mergeGeometries,
+  mergeVertices,
+} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import useThumbPrint, { addThumbPrint } from './thumbPrint';
 import useClayFinish from './useClayFinish';
 
+const SEAM_TOLERANCE = 0.02;
+const PINHOLE_EDGES = 16;
+
+// Vertices on an edge that only one triangle uses.
+function openVertices(index, count) {
+  const edges = new Map();
+  for (let i = 0; i < index.length; i += 3) {
+    for (let k = 0; k < 3; k += 1) {
+      const a = index[i + k];
+      const b = index[i + ((k + 1) % 3)];
+      const key = Math.min(a, b) * count + Math.max(a, b);
+      edges.set(key, (edges.get(key) ?? 0) + 1);
+    }
+  }
+  const open = new Uint8Array(count);
+  edges.forEach((uses, key) => {
+    if (uses !== 1) return;
+    const hi = key % count;
+    open[hi] = 1;
+    open[(key - hi) / count] = 1;
+  });
+  return open;
+}
+
+// The scan cut some bones in two along an edge whose sides no longer quite
+// meet. Maps each open vertex to the nearest one already kept.
+function closeSeams(position, index, tolerance) {
+  const open = openVertices(index, position.count);
+  const cells = new Map();
+  const cellOf = (value) => Math.floor(value / tolerance);
+  const remap = Uint32Array.from({ length: position.count }, (_, i) => i);
+  const around = [-1, 0, 1];
+  const near = (x, y, z) => {
+    let best = -1;
+    let reach = tolerance * tolerance;
+    const nearby = around.flatMap((i) =>
+      around.flatMap((j) =>
+        around.flatMap(
+          (k) =>
+            cells.get(`${cellOf(x) + i},${cellOf(y) + j},${cellOf(z) + k}`) ??
+            []
+        )
+      )
+    );
+    nearby.forEach((v) => {
+      const d =
+        (position.getX(v) - x) ** 2 +
+        (position.getY(v) - y) ** 2 +
+        (position.getZ(v) - z) ** 2;
+      if (d < reach) {
+        reach = d;
+        best = v;
+      }
+    });
+    return best;
+  };
+  for (let v = 0; v < position.count; v += 1) {
+    if (open[v]) {
+      const x = position.getX(v);
+      const y = position.getY(v);
+      const z = position.getZ(v);
+      const kept = near(x, y, z);
+      if (kept >= 0) remap[v] = kept;
+      else {
+        const key = `${cellOf(x)},${cellOf(y)},${cellOf(z)}`;
+        cells.set(key, [...(cells.get(key) ?? []), v]);
+      }
+    }
+  }
+  return remap;
+}
+
+// Triangles over the pinholes a closed seam still leaves. Wider openings are
+// the bone's own and stay.
+function fillPinholes(index, count) {
+  const edges = new Set();
+  for (let i = 0; i < index.length; i += 3) {
+    for (let k = 0; k < 3; k += 1)
+      edges.add(index[i + k] * count + index[i + ((k + 1) % 3)]);
+  }
+  const next = new Map();
+  edges.forEach((key) => {
+    const to = key % count;
+    const from = (key - to) / count;
+    if (!edges.has(to * count + from)) next.set(from, to);
+  });
+  const filled = [];
+  [...next.keys()].forEach((start) => {
+    const rim = [];
+    let at = start;
+    while (next.has(at) && rim.length <= PINHOLE_EDGES) {
+      rim.push(at);
+      at = next.get(at);
+      if (at === start) break;
+    }
+    if (at !== start || rim.length < 3 || rim.length > PINHOLE_EDGES) return;
+    rim.forEach((v) => next.delete(v));
+    for (let i = 1; i < rim.length - 1; i += 1)
+      filled.push(rim[0], rim[i + 1], rim[i]);
+  });
+  return filled;
+}
+
+function weldPieces(sources, weldTolerance) {
+  const scan = mergeGeometries(
+    sources.map((source) => {
+      const piece = new BufferGeometry();
+      piece.setAttribute('position', source.attributes.position);
+      return piece;
+    })
+  );
+  const joined = mergeVertices(scan, weldTolerance);
+  const welded = joined.index.array;
+  let offset = 0;
+  let pieces = sources.map((source) => {
+    const { count } = source.attributes.position;
+    const own =
+      source.index?.array ?? Uint32Array.from({ length: count }, (_, i) => i);
+    const start = offset;
+    offset += count;
+    return Uint32Array.from(own, (v) => welded[start + v]);
+  });
+  if (pieces.length > 1) {
+    const whole = Uint32Array.from(pieces.flatMap((piece) => [...piece]));
+    const remap = closeSeams(joined.attributes.position, whole, SEAM_TOLERANCE);
+    pieces = pieces.map((piece) => {
+      const kept = [];
+      for (let i = 0; i < piece.length; i += 3) {
+        const a = remap[piece[i]];
+        const b = remap[piece[i + 1]];
+        const c = remap[piece[i + 2]];
+        if (a !== b && b !== c && c !== a) kept.push(a, b, c);
+      }
+      return Uint32Array.from(kept);
+    });
+    const holes = fillPinholes(
+      pieces.flatMap((piece) => [...piece]),
+      joined.attributes.position.count
+    );
+    pieces[0] = Uint32Array.from([...pieces[0], ...holes]);
+  }
+  joined.setIndex(
+    new BufferAttribute(
+      Uint32Array.from(pieces.flatMap((piece) => [...piece])),
+      1
+    )
+  );
+  return { joined, pieces };
+}
+
 // Weld split scan vertices and run zero-shrinkage Taubin smoothing on interior
-// vertices (pinning open suture edges so adjacent skull plates never pull apart).
-export function smoothBoneGeometry(
-  source,
+// vertices (pinning open suture edges so adjacent skull plates never pull
+// apart). Pieces of one bone are smoothed and shaded as a single surface, then
+// handed back in the order they came.
+export function smoothBonePieces(
+  sources,
   {
     iterations = 10,
     pinBoundaries = true,
@@ -17,55 +172,15 @@ export function smoothBoneGeometry(
     inflate = -0.53,
   } = {}
 ) {
-  const scan = new BufferGeometry();
-  scan.setAttribute('position', source.attributes.position);
-  const joined = mergeVertices(scan, weldTolerance);
-  if (source.index) {
-    const remap = joined.index.array;
-    const index = source.index.clone();
-    for (let i = 0; i < index.count; i += 1) {
-      index.array[i] = remap[index.array[i]];
-    }
-    joined.setIndex(index);
-  }
+  const { joined, pieces } = weldPieces(sources, weldTolerance);
   const posAttr = joined.attributes.position;
-  const idxAttr = joined.index;
-  if (!idxAttr || iterations <= 0) {
-    joined.computeVertexNormals();
-    return joined;
-  }
-
   const vCount = posAttr.count;
   const pos = posAttr.array;
-  const idx = idxAttr.array;
+  const idx = joined.index.array;
   const triCount = idx.length;
-
-  const pinned = new Uint8Array(vCount);
-  if (pinBoundaries) {
-    const edgeCounts = new Map();
-    const countEdge = (a, b) => {
-      const lo = a < b ? a : b;
-      const hi = a < b ? b : a;
-      const key = lo * vCount + hi;
-      edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
-    };
-    for (let i = 0; i < triCount; i += 3) {
-      const a = idx[i];
-      const b = idx[i + 1];
-      const c = idx[i + 2];
-      countEdge(a, b);
-      countEdge(b, c);
-      countEdge(c, a);
-    }
-    edgeCounts.forEach((count, key) => {
-      if (count === 1) {
-        const hi = key % vCount;
-        const lo = (key - hi) / vCount;
-        pinned[lo] = 1;
-        pinned[hi] = 1;
-      }
-    });
-  }
+  const pinned = pinBoundaries
+    ? openVertices(idx, vCount)
+    : new Uint8Array(vCount);
 
   const sum = new Float32Array(vCount * 3);
   const deg = new Uint16Array(vCount);
@@ -107,10 +222,19 @@ export function smoothBoneGeometry(
     step(0.55);
     if (inflate !== 0) step(inflate);
   }
-  posAttr.needsUpdate = true;
   joined.computeVertexNormals();
-  return joined;
+  if (pieces.length === 1) return [joined];
+  return pieces.map((piece) => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', joined.attributes.position);
+    geometry.setAttribute('normal', joined.attributes.normal);
+    geometry.setIndex(new BufferAttribute(piece, 1));
+    return geometry;
+  });
 }
+
+export const smoothBoneGeometry = (source, options) =>
+  smoothBonePieces([source], options)[0];
 
 function boneCoating(finish, color, depth, amount, thumb) {
   const thickness = depth * amount;

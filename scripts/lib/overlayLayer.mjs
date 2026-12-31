@@ -12,6 +12,7 @@ import { runStage } from './progress.mjs';
 const cache = new Map();
 
 export default function overlayLayer({
+  date,
   height,
   icon,
   ig,
@@ -19,12 +20,13 @@ export default function overlayLayer({
   viewport,
   width,
 }) {
-  const key = `${width}x${height}:${icon}:${ig ?? 'none'}:${viewport ?? 'auto'}:${version}`;
+  const key = `${width}x${height}:${icon}:${ig ?? 'none'}:${viewport ?? 'auto'}:${version}:${(date ?? new Date()).toDateString()}`;
   if (!cache.has(key)) {
     cache.set(
       key,
       runStage(`preparing overlay (${width}x${height})`, async () => {
         const svg = await overlaySvg({
+          date,
           height,
           icon,
           ig,

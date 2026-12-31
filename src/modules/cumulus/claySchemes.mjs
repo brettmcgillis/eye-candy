@@ -1,5 +1,18 @@
 // Whole-piece colour schemes for the clay look: sky, cloud, bone and halo.
 export const CLAY_SCHEMES = {
+  // The bare scene's colours as its dimmer light shows them, so only the
+  // material changes under the front.
+  cumulus: {
+    backgroundColor: '#ffffff',
+    cloudColor: '#ffffff',
+    claySkullColor: '#efe3c6',
+    clayFemurColor: '#efe3c6',
+    ringsSilver: '#76787a',
+    ringsWhite: '#b9bbbd',
+    ringsBlack: '#000000',
+    ringsBlue: '#000f8c',
+    ringsLightblue: '#2f7f98',
+  },
   classic: {
     backgroundColor: '#5fa8d8',
     cloudColor: '#ffffff',

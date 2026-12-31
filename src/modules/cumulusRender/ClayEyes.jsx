@@ -5,10 +5,10 @@ import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 
 import { clayBall } from '@modules/claymation';
-import { performanceEyes, thumbPress } from '@modules/cumulus';
+import { thumbPress } from '@modules/cumulus';
 import { radians } from '@utils/math';
 
-import { momentTime, performanceTime, posed, ramp } from './clayMoments';
+import { momentTime, posed, ramp } from './clayMoments';
 import socketEye from './socketEye';
 import useClayFinish from './useClayFinish';
 import { tapNow } from './useSkullTap';
@@ -31,9 +31,7 @@ function loopEyes(t) {
     out: ramp(t, 0.3, 1.1) - ramp(t, 5.1, 5.9),
     closed: Math.min(1, blink(t, 1.7) + blink(t, 4.5)),
     yaw: (ramp(t, 2.1, 2.3) - 2 * ramp(t, 2.8, 3.0)) * 0.6,
-    pitch: 0,
     toCamera: ramp(t, 3.5, 3.7),
-    shock: 0,
   };
 }
 
@@ -61,14 +59,10 @@ export default function ClayEyes({ controls: c }) {
   const look = useMemo(() => new Vector3(), []);
 
   useFrame(({ clock, camera }) => {
-    const performing = performanceTime(c, clock);
-    const acting =
-      performing === null
-        ? loopEyes(momentTime(c, 'eyeballs', clock))
-        : performanceEyes(performing);
+    const acting = loopEyes(momentTime(c, 'eyeballs', clock));
     root.current.visible = acting !== null && acting.out > 0.001;
     if (!acting) return;
-    const { out, yaw, pitch, toCamera, shock } = acting;
+    const { out, yaw, toCamera } = acting;
     // Flinches from a tap.
     const tap = tapNow(c, posed(clock.elapsedTime));
     const flinch = tap ? thumbPress(tap.since, 0.4).depth : 0;
@@ -93,16 +87,11 @@ export default function ClayEyes({ controls: c }) {
       eye.getWorldPosition(look);
       look.subVectors(camera.position, look).normalize();
       balls.current[i].rotation.set(
-        pitch * (1 - toCamera) - Math.asin(look.y) * toCamera,
+        -Math.asin(look.y) * toCamera,
         yaw * (1 - toCamera) + Math.atan2(look.x, look.z) * toCamera,
         0
       );
-      const iris = 1 - 0.3 * shock;
-      irises.current[i].scale.set(
-        iris * (1 + closed * 0.15),
-        iris * (1 - closed * 0.93),
-        1
-      );
+      irises.current[i].scale.set(1 + closed * 0.15, 1 - closed * 0.93, 1);
     });
   });
 

@@ -3,7 +3,7 @@ import { PERFORMANCE, ramp } from '@modules/cumulus';
 const POSES_PER_SECOND = 12;
 
 const MOMENTS = {
-  'cloud rain': { key: 'clayCloudRain', seconds: 6, cue: PERFORMANCE.rain },
+  'cloud rain': { key: 'clayCloudRain', seconds: 6 },
   eyeballs: { key: 'clayEyes', seconds: 6 },
   'halo rebuild': { key: 'clayHaloRebuild', seconds: 6 },
   thumbprint: { key: 'clayThumbprint', seconds: 4 },
@@ -25,14 +25,8 @@ export function performanceTime(controls, clock) {
 }
 
 // Seconds into a moment's loop, held on twos, or null when it is toggled off.
-// The performance takes over every moment while it plays.
 export function momentTime(controls, name, clock) {
-  const { key, seconds, cue } = MOMENTS[name];
-  const performing = performanceTime(controls, clock);
-  if (performing !== null) {
-    const t = performing - cue;
-    return t >= 0 && t < seconds ? t : null;
-  }
+  const { key, seconds } = MOMENTS[name];
   if (!controls.claymation || !controls[key]) return null;
   return posed(clock.elapsedTime) % seconds;
 }

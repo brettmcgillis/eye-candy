@@ -1,69 +1,95 @@
 import { CLAY_GRADIENTS, CLAY_SCHEMES } from './claySchemes.mjs';
 
-// One looping scene played by the skull: the clay rolls on, he wakes, gets
-// rained on, gets thumbed into every colour scheme, loses his halo and grows it
-// back through the gradients, then the clay rolls off. Times are in seconds.
+// One quiet loop: clay creeps over the scene in the scene's own colours, a thumb
+// presses it through the schemes, the halo is taken apart and laid again ring by
+// ring, the thumb goes on through the gradients, and the clay creeps back off.
+// Times are in seconds.
 export const PERFORMANCE = {
-  length: 44,
-  frontOn: [2, 7],
-  wake: 8,
-  rain: 11.75,
-  unroll: 29.75,
-  regrow: 32.25,
-  gradientsEnd: 38.25,
-  sleep: 39.5,
-  frontOff: [40.5, 43.5],
+  length: 56,
+  frontOn: [1.5, 8],
+  unroll: 24,
+  regrow: 26.5,
+  frontOff: [48.5, 54.5],
 };
 
-const pose = (time) => Math.round(time * 12) / 12;
+const HOME = 'cumulus';
+
+// Each press of the thumb and the whole-piece scheme it leaves behind.
+const SCHEME_PRESSES = [
+  [12.75, 'primary'],
+  [14.25, 'Midnight 15'],
+  [15.75, 'Rare Vintage'],
+  [17.25, 'mint'],
+  [18.75, 'Cobalt Desert 7'],
+  [20.25, 'Strawberry 14'],
+  [21.75, 'mono'],
+];
+
+// The same for the halo gradients, with the scheme lending its sky and bone.
+const GRADIENT_PRESSES = [
+  [26, 'Cherry Love (lospec)', 'Cherry Love'],
+  [33, 'Everglow Diamond (lospec)', 'Midnight 15'],
+  [34.25, 'Rilkean Heart (lospec)', 'Rilkean Heart'],
+  [35.5, 'Cosmo Zoids (lospec)', 'Cosmo Zoids'],
+  [36.75, 'Emerald Expanse (lospec)', 'mint'],
+  [38, 'Bishbuckler', 'primary'],
+  [39.25, 'Witching Hour (lospec)', 'Witching Hour'],
+  [40.5, 'Hot Spring 6 (lospec)', 'Hot Spring 6'],
+  [41.75, 'Icy Witch (lospec)', 'Bloodstem'],
+  [43, 'Vintage Voltage (lospec)', 'mono'],
+  [44.25, 'Strawberry 14 (lospec)', 'Strawberry 14'],
+];
+
+const HOME_PRESS = 46;
+
 // Never closer than a third of a second: faster full-screen colour changes can
 // trigger photosensitive seizures.
 export const PRESSES = [
-  18.75,
-  20.5,
-  21.75,
-  22.75,
-  23.5,
-  24.17,
-  24.75,
-  25.25,
-  25.67,
-  26,
-  ...Array.from({ length: 10 }, (_, i) => 26 + (i + 1) / 3),
-].map(pose);
+  ...SCHEME_PRESSES.map(([at]) => at),
+  ...GRADIENT_PRESSES.map(([at]) => at),
+  HOME_PRESS,
+];
 
-const pressSchemes = [
+const tapSchemes = [
   ...Object.keys(CLAY_SCHEMES).filter((name) => name !== 'classic'),
   'preset',
 ];
 // The scheme after this one, round to the preset's own colours and on again.
 export const nextScheme = (scheme) =>
-  pressSchemes[(pressSchemes.indexOf(scheme) + 1) % pressSchemes.length];
+  tapSchemes[(tapSchemes.indexOf(scheme) + 1) % tapSchemes.length];
 
-const gradientSeconds =
-  (PERFORMANCE.gradientsEnd - PERFORMANCE.regrow) / CLAY_GRADIENTS.length;
+function gradientLook(name, scheme) {
+  const { backgroundColor, cloudColor, claySkullColor, clayFemurColor } =
+    CLAY_SCHEMES[scheme];
+  return {
+    backgroundColor,
+    cloudColor,
+    claySkullColor,
+    clayFemurColor,
+    clayScheme: 'preset',
+    ringsStyle: 'gradient',
+    ringsPalette: name,
+    ringsPaletteExact: true,
+    ringsSteps: CLAY_GRADIENTS.find((entry) => entry.name === name).steps,
+    ringsColorStep: 'outward',
+    ringsColorStepSpeed: 4,
+  };
+}
 
 // What the performance changes in the controls, and when.
 const CUES = [
   { at: 0, look: { clayFront: 0 } },
   { at: PERFORMANCE.frontOn[1], look: {} },
-  ...PRESSES.map((at, i) => ({ at, look: { clayScheme: pressSchemes[i] } })),
-  ...CLAY_GRADIENTS.map(({ name, steps }, i) => ({
-    at: PERFORMANCE.regrow + i * gradientSeconds,
-    look: {
-      ringsStyle: 'gradient',
-      ringsPalette: name,
-      ringsPaletteExact: true,
-      ringsSteps: steps,
-      ringsColorStep: 'outward',
-      ringsColorStepSpeed: 8,
-    },
+  ...SCHEME_PRESSES.map(([at, clayScheme]) => ({ at, look: { clayScheme } })),
+  ...GRADIENT_PRESSES.map(([at, name, scheme]) => ({
+    at,
+    look: gradientLook(name, scheme),
   })),
-  { at: PERFORMANCE.gradientsEnd, look: {} },
+  { at: HOME_PRESS, look: {} },
   { at: PERFORMANCE.frontOff[0], look: { clayFront: 0 } },
 ].map(({ at, look }) => ({
   at,
-  look: { clayFront: 1, clayFrontPlay: false, clayScheme: 'preset', ...look },
+  look: { clayFront: 1, clayFrontPlay: false, clayScheme: HOME, ...look },
 }));
 
 export const performanceCue = (t) =>
@@ -90,9 +116,9 @@ export function performanceFront(t) {
 // How much of a ring is laid, `order` running 0 at the hole to 1 at the rim.
 export function performanceRing(t, order) {
   const { unroll, regrow } = PERFORMANCE;
-  const off = unroll + (1 - order) * 0.5;
-  const on = regrow + order * 2.6;
-  return 1 - ramp(t, off, off + 0.6) + ramp(t, on, on + 1.2);
+  const off = unroll + (1 - order) * 0.9;
+  const on = regrow + order * 3.4;
+  return 1 - ramp(t, off, off + 0.9) + ramp(t, on, on + 1.6);
 }
 
 // A thumb landing at zero: `depth` of the print, `hit` how far it shoves the
@@ -106,93 +132,14 @@ export function thumbPress(since, hold = 0.35) {
   };
 }
 
+// The print closes up more slowly than a tap's, but the shove is the same: the
+// head gives way under the thumb and rocks back.
 export function performancePress(t) {
-  const at = PRESSES.findLast((time) => time - 0.17 <= t);
+  const at = PRESSES.findLast((time) => time - 0.25 <= t);
   if (at === undefined) return { depth: 0, hit: 0 };
-  const { depth, hit } = thumbPress(t - at);
-  return { depth: depth * (1 - ramp(t, 32, 32.5)), hit };
-}
-
-// Snaps between keyed values in two poses and holds, the way eyes move.
-const track = (keys, t) =>
-  keys.reduce(
-    (sum, [at, value], i) =>
-      sum + (value - (keys[i - 1]?.[1] ?? 0)) * ramp(t, at, at + 0.17),
-    0
-  );
-
-const blinkAt = (at) => [
-  [at, 1],
-  [at + 0.25, 0],
-];
-const slowPresses = PRESSES.filter((at) => at < 24);
-const rapidPresses = PRESSES.filter((at) => at >= 24);
-
-const LIDS = [
-  ...blinkAt(9.25),
-  ...blinkAt(9.75),
-  // Unimpressed by the rain.
-  [14, 0.45],
-  [15.25, 1],
-  [15.6, 0.45],
-  [17, 0],
-  ...slowPresses.flatMap((at) => [
-    [at - 0.17, 1],
-    [at + 0.35, 0],
-  ]),
-  ...blinkAt(31.25),
-  ...blinkAt(31.67),
-  ...blinkAt(39),
-];
-const YAW = [
-  [10.25, -0.6],
-  [10.75, 0.6],
-  [11.25, 0],
-  ...rapidPresses.map((at, i) => [at, i % 2 ? 0.45 : -0.45]),
-  [29.6, 0],
-  [33.5, 0.45],
-  [35, -0.45],
-  [36.5, 0],
-];
-const PITCH = [
-  [11.25, -0.6],
-  [13.75, 0],
-  [16.92, -0.6],
-  [17.75, 0],
-  // Up at the thumb between presses, then at the missing halo.
-  ...slowPresses.flatMap((at) => [
-    [at - 0.42, -0.45],
-    [at + 0.4, 0],
-  ]),
-  [30, -0.6],
-  [38.25, 0],
-];
-const TO_CAMERA = [
-  [13.75, 1],
-  [16.92, 0],
-  [17.75, 1],
-  ...slowPresses.flatMap((at) => [
-    [at - 0.42, 0],
-    [at + 0.4, 1],
-  ]),
-  [24, 0],
-  [38.25, 1],
-];
-const SHOCK = [
-  [PRESSES[0] + 0.35, 1],
-  [20, 0],
-  [24, 1],
-  [31.25, 0],
-];
-
-export function performanceEyes(t) {
-  const { wake, sleep } = PERFORMANCE;
+  const since = t - at;
   return {
-    out: ramp(t, wake, wake + 0.8) - ramp(t, sleep, sleep + 0.8),
-    closed: track(LIDS, t),
-    yaw: track(YAW, t),
-    pitch: track(PITCH, t),
-    toCamera: track(TO_CAMERA, t),
-    shock: track(SHOCK, t),
+    depth: ramp(since, -0.25, 0) * (1 - ramp(since, 0.35, 1.1)),
+    hit: thumbPress(since).hit,
   };
 }

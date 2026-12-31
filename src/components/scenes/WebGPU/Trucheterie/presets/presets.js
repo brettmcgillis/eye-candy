@@ -133,6 +133,13 @@ const SAVED_BASE = {
   designBrush: 2,
   designAutoConnect: true,
   blobDesign: '',
+  blobMotionMode: 'off',
+  blobDriftExit: 'leave',
+  blobGrowSeconds: 5,
+  blobHoldSeconds: 2.25,
+  blobExitSeconds: 3,
+  blobDriftGlideSeconds: 2.0,
+  blobMotionStagger: 0.75,
   blobSeed: 'Change me, empty seed means random',
   blobGridShape: 'square',
   blobTriangleLayout: 'subdivide',
@@ -160,13 +167,6 @@ const SAVED_BASE = {
   blobMonoColor: '#141414',
   blobShowStrokes: true,
   blobDebug: 0,
-  blobMotionMode: 'off',
-  blobDriftExit: 'leave',
-  blobGrowSeconds: 5,
-  blobHoldSeconds: 2.25,
-  blobExitSeconds: 3,
-  blobDriftGlideSeconds: 2.0,
-  blobMotionStagger: 0.75,
   straightTileChance: 0.28,
   layerBiasAmount: 0,
   weaveEnabled: true,
@@ -205,6 +205,7 @@ const SAVED_BASE = {
 
 export const PRESETS = {
   'Ink and Wash · Loose Wash': {
+    ...SAVED_BASE,
     paintBleed: 1,
     paintPooling: 0.7,
     paintHatchRoughness: 0.8,
@@ -542,6 +543,7 @@ export const PRESETS = {
     retileEnabled: false,
   },
   'Ink and Wash': {
+    ...SAVED_BASE,
     paintBleed: 0,
     paintPooling: 0,
     paintHatchRoughness: 0,

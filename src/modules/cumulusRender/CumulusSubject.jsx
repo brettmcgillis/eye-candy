@@ -30,9 +30,7 @@ export default function CumulusSubject({
           <Jolt controls={c}>
             {c.skullVisible ? (
               <group name="front-skull">
-                {c.claymation && (c.clayEyes || c.clayPerformance) ? (
-                  <ClayEyes controls={c} />
-                ) : null}
+                {c.claymation && c.clayEyes ? <ClayEyes controls={c} /> : null}
                 <SceneSkull
                   paintConfig={c}
                   position={c.skullPosition}

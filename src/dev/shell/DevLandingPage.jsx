@@ -7,6 +7,7 @@ import DevPageHeaderBar from './DevPageHeaderBar';
 
 const toolGroups = [
   { id: 'general', label: 'General' },
+  { id: 'designer-workbenches', label: 'Designer Workbenches' },
   { id: 'render-workbenches', label: 'Render Workbenches' },
 ].map((group) => ({
   ...group,

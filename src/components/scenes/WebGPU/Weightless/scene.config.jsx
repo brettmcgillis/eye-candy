@@ -10,6 +10,7 @@ export default {
   label: 'Weightless',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-07-11',
   icon: SceneIcon,
   Component: lazy(() => import('./Weightless')),
 };

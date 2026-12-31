@@ -1,4 +1,9 @@
 {
   "public": ["Default", "Layer Fade", "Morse Code"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Default": "2024-04-15",
+    "Layer Fade": "2024-04-15",
+    "Morse Code": "2026-05-05"
+  }
 }

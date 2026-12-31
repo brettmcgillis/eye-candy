@@ -10,6 +10,7 @@ export default {
   label: 'Burning At Both Ends',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-05-04',
   icon: SceneIcon,
   Component: lazy(() => import('./BurningAtBothEnds')),
 };

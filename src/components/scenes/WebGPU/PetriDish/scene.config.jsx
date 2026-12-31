@@ -40,6 +40,7 @@ export default {
   label: 'Petri Dish',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-09-04',
   icon: SceneIcon,
   Component: lazy(() => import('./PetriDish')),
 };

@@ -10,6 +10,7 @@ export default {
   label: 'Flying High',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-11-11',
   icon: SceneIcon,
   Component: lazy(() => import('./FlyingHigh')),
 };

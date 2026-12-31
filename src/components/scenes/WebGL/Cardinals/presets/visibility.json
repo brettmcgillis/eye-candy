@@ -1,4 +1,9 @@
 {
   "public": ["Bluejays", "Cardinals", "Magpies"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Bluejays": "2026-02-27",
+    "Cardinals": "2026-02-27",
+    "Magpies": "2026-02-27"
+  }
 }

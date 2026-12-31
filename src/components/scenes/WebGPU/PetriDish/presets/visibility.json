@@ -1,4 +1,8 @@
 {
   "public": ["Gasoline", "Petri"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Gasoline": "2026-12-13",
+    "Petri": "2026-09-04"
+  }
 }

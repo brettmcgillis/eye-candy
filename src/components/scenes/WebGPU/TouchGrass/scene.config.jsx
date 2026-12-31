@@ -10,6 +10,7 @@ export default {
   label: 'Touch Grass',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-07-04',
   icon: SceneIcon,
   Component: lazy(() => import('./TouchGrass')),
 };

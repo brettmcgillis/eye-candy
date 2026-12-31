@@ -73,14 +73,17 @@ default, and `applyPresetByName` ignores it, so cycling hotkeys and toggles
 only reach visible presets. Locally every preset stays available.
 
 Visibility is stored per scene in `presets/visibility.json`
-(`{ "public": [...], "private": [...] }`), written by Cataloggr's Public /
-Private toggle on each preset row in the scene detail. A preset in neither list
-is **unreviewed** and is treated as private, so a scene with no file shows only
-its default preset in prod. The file is not artwork data and is not read by
-`presets:check`; renaming a preset needs its visibility entry renamed too
-(Cataloggr flags stale names). `src/app/presetVisibility.js` reads the files and
-`SceneShell` provides them through `@hooks/scenePresetVisibility`. Scenes that
-manage presets without `usePresetsFolder` are not filtered.
+(`{ "public": [...], "private": [...], "publicAddedAt": { "<name>": "YYYY-MM-DD" } }`),
+written by Cataloggr's Public / Private toggle on each preset row in the scene
+detail. Marking a preset Public stamps `publicAddedAt[name]` with today's date
+(used by the Gallery's **Latest presets** sort); marking it Private or
+unreviewed removes the timestamp. A preset in neither list is **unreviewed**
+and is treated as private, so a scene with no file shows only its default
+preset in prod. The file is not artwork data and is not read by `presets:check`;
+renaming a preset needs its visibility entry renamed too (Cataloggr flags stale
+names). `src/app/presetVisibility.js` reads the files and `SceneShell` provides
+them through `@hooks/scenePresetVisibility`. Scenes that manage presets without
+`usePresetsFolder` are not filtered.
 
 Each Gallery screenshot (and the main thumbnail, `mainPreset`) can name the
 preset it shows in `screenshots/screenshots.json`; Capture fills it from the

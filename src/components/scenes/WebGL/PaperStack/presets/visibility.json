@@ -1,4 +1,9 @@
 {
   "public": ["Default", "FourtyFive", "Gradient Scan"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Default": "2024-02-10",
+    "FourtyFive": "2024-02-10",
+    "Gradient Scan": "2024-02-10"
+  }
 }

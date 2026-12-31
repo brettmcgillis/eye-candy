@@ -1,4 +1,5 @@
 import { listBylines, readByline, writeByline } from './bylineService';
+import writeSceneAddedAt from './sceneDateService';
 import {
   addScreenshot,
   addScreenshotVideo,
@@ -32,6 +33,7 @@ const THUMBNAIL_PATH = '/dev-api/cataloggr/thumbnail';
 const BYLINE_PATH = '/dev-api/cataloggr/byline';
 const SCREENSHOTS_PATH = '/dev-api/cataloggr/screenshots';
 const VISIBILITY_PATH = '/dev-api/cataloggr/preset-visibility';
+const SCENE_DATE_PATH = '/dev-api/cataloggr/scene-date';
 
 function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;
@@ -215,6 +217,18 @@ export default function cataloggrDevPlugin() {
               rootDir,
               sourcePath: payload.sourcePath,
               visibility: payload.visibility ?? null,
+            });
+          });
+          return;
+        }
+
+        if (req.method === 'POST' && pathname === SCENE_DATE_PATH) {
+          await handleRequest(res, async () => {
+            const payload = await readJsonBody(req);
+            return writeSceneAddedAt({
+              addedAt: payload.addedAt,
+              rootDir,
+              sourcePath: payload.sourcePath,
             });
           });
           return;

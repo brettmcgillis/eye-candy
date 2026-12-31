@@ -10,6 +10,7 @@ export default {
   label: "Birds Aren't Real",
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-06-17',
   icon: SceneIcon,
   Component: lazy(() => import('./BirdsArentReal')),
 };

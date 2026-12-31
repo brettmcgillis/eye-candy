@@ -99,6 +99,79 @@
   padding: 0 var(--gallery-gutter) 64px;
 }
 
+.gallery__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 28px;
+  padding-top: 16px;
+  border-top: 2px solid var(--gallery-ink);
+}
+
+.gallery__count {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gallery-muted);
+}
+
+.gallery__count span {
+  color: var(--gallery-ink);
+  font-weight: 700;
+}
+
+.gallery__sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.gallery__sort-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gallery-muted);
+}
+
+.gallery__sort-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.gallery__sort-button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 2px solid var(--gallery-ink);
+  background: var(--gallery-paper);
+  color: var(--gallery-ink);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.gallery__sort-button + .gallery__sort-button {
+  margin-left: -2px;
+}
+
+.gallery__sort-button:hover {
+  color: var(--gallery-red);
+}
+
+.gallery__sort-button[aria-pressed='true'] {
+  position: relative;
+  z-index: 1;
+  background: var(--gallery-ink);
+  color: var(--gallery-paper);
+}
+
+.gallery__sort-button[aria-pressed='true']:hover {
+  color: var(--gallery-paper);
+}
+
 .gallery__grid {
   list-style: none;
   margin: 0;
@@ -164,6 +237,14 @@
 .gallery-card__n {
   color: var(--gallery-red);
   font-weight: 700;
+}
+
+.gallery-card__date {
+  margin-top: -8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gallery-muted);
 }
 
 .gallery-badge {

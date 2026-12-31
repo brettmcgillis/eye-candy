@@ -45,6 +45,7 @@ import {
 import {
   setMainPreset as saveMainPreset,
   savePresetVisibility,
+  saveSceneAddedAt,
 } from './screenshotApi';
 import { uploadThumbnail } from './thumbnailApi';
 import { listTodos } from './todoApi';
@@ -128,6 +129,7 @@ export default function CataloggrPage() {
   const [bylines, setBylines] = useState({});
   const [screenshotRevision, setScreenshotRevision] = useState(0);
   const [presetVisibility, setPresetVisibility] = useState({});
+  const [sceneAddedAtOverrides, setSceneAddedAtOverrides] = useState({});
   const [screenshotPresets, setScreenshotPresets] = useState({});
   const [selectedKey, setSelectedKey] = useState(null);
   const [gridSortKey, setGridSortKey] = useState('name');
@@ -571,6 +573,22 @@ export default function CataloggrPage() {
     []
   );
 
+  const handleSceneAddedAtChange = useCallback(async (sourcePath, addedAt) => {
+    setSaving(true);
+    setError('');
+    try {
+      const saved = await saveSceneAddedAt(sourcePath, addedAt);
+      setSceneAddedAtOverrides((current) => ({
+        ...current,
+        [sourcePath]: saved.addedAt,
+      }));
+    } catch (saveError) {
+      setError(`Showcase date save failed: ${saveError.message}`);
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+
   const handleDropImage = useCallback(
     async (sourcePath, file) => {
       setSaving(true);
@@ -939,8 +957,14 @@ export default function CataloggrPage() {
           )}
           {selectedEntry ? (
             <SceneDetail
+              addedAt={
+                sceneAddedAtOverrides[selectedEntry.sourcePath] ??
+                selectedEntry.addedAt ??
+                null
+              }
               disabled={loading || saving}
               entry={selectedEntry}
+              onAddedAtChange={handleSceneAddedAtChange}
               onCapture={handleCaptureOne}
               onCaptureScreenshot={handleCaptureScreenshot}
               onClose={handleCloseDetail}

@@ -10,6 +10,7 @@ export default {
   label: 'WaterCycle',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-08-22',
   icon: SceneIcon,
   Component: lazy(() => import('./WaterCycle')),
 };

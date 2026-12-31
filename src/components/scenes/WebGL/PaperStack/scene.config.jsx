@@ -10,6 +10,7 @@ export default {
   label: 'Paper Stack',
   channel: 'webgl',
   area: 'showcase',
+  addedAt: '2024-02-10',
   icon: SceneIcon,
   Component: lazy(() => import('./PaperStack')),
 };

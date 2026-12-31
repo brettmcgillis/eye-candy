@@ -10,6 +10,7 @@ export default {
   label: 'Horses For Courses',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-06-05',
   icon: SceneIcon,
   Component: lazy(() => import('./HorsesForCourses')),
 };

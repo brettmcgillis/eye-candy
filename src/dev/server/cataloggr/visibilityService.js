@@ -9,6 +9,15 @@ const SCENE_SOURCE_PATTERN =
   /^src\/components\/scenes\/(?:WebGL|WebGPU|Shared)\/[A-Za-z0-9_-]+$/u;
 const MAX_PRESET_NAME_CHARS = 200;
 const VISIBILITY_STATES = ['public', 'private'];
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+
+function todayIsoDate() {
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 function getVisibilityPath(rootDir, sourcePath) {
   if (!SCENE_SOURCE_PATTERN.test(String(sourcePath ?? ''))) {
@@ -26,13 +35,39 @@ function sortedNames(names) {
   return [...new Set(names)].sort((left, right) => left.localeCompare(right));
 }
 
-function normalizeVisibility(value) {
+function normalizePublicAddedAt(rawDates, publicNames) {
+  if (!rawDates || typeof rawDates !== 'object' || Array.isArray(rawDates)) {
+    return {};
+  }
+
+  const publicSet = new Set(publicNames);
   return Object.fromEntries(
+    Object.entries(rawDates)
+      .filter(
+        ([name, date]) =>
+          publicSet.has(name) &&
+          typeof date === 'string' &&
+          ISO_DATE_PATTERN.test(date)
+      )
+      .sort(([left], [right]) => left.localeCompare(right))
+  );
+}
+
+function normalizeVisibility(value) {
+  const lists = Object.fromEntries(
     VISIBILITY_STATES.map((state) => [
       state,
       sortedNames(Array.isArray(value?.[state]) ? value[state] : []),
     ])
   );
+  const publicAddedAt = normalizePublicAddedAt(
+    value?.publicAddedAt,
+    lists.public
+  );
+
+  return Object.keys(publicAddedAt).length
+    ? { ...lists, publicAddedAt }
+    : lists;
 }
 
 async function readVisibilityFile(filePath) {
@@ -94,7 +129,7 @@ export async function writePresetVisibility({
   }
 
   const current = await readVisibilityFile(filePath);
-  const next = Object.fromEntries(
+  const lists = Object.fromEntries(
     VISIBILITY_STATES.map((state) => [
       state,
       sortedNames([
@@ -103,6 +138,13 @@ export async function writePresetVisibility({
       ]),
     ])
   );
+  const nextDates = { ...(current.publicAddedAt ?? {}) };
+  if (visibility === 'public') {
+    nextDates[name] = nextDates[name] ?? todayIsoDate();
+  } else {
+    delete nextDates[name];
+  }
+  const next = normalizeVisibility({ ...lists, publicAddedAt: nextDates });
 
   if (VISIBILITY_STATES.every((state) => !next[state].length)) {
     await fs.rm(filePath, { force: true });

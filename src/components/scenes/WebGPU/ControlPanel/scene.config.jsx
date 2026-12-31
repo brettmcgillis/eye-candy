@@ -15,6 +15,7 @@ export default {
   label: 'ControlPanel',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-11-05',
   icon: SceneIcon,
   Component: lazy(() => import('./ControlPanel')),
 };

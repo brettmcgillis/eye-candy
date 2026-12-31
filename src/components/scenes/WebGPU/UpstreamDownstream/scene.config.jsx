@@ -10,6 +10,7 @@ export default {
   label: 'Upstream/Downstream',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-09-26',
   icon: SceneIcon,
   Component: lazy(() => import('./UpstreamDownstream')),
 };

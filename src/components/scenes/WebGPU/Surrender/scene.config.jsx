@@ -10,6 +10,7 @@ export default {
   label: 'Surrender',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-05-09',
   icon: SceneIcon,
   Component: lazy(() => import('./Surrender')),
 };

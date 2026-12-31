@@ -1,4 +1,7 @@
 {
   "public": ["Night Shift"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Night Shift": "2026-12-15"
+  }
 }

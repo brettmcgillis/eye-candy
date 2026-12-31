@@ -15,6 +15,7 @@ export default {
   label: 'Cardinals',
   channel: 'webgl',
   area: 'showcase',
+  addedAt: '2026-02-27',
   icon: SceneIcon,
   Component: lazy(() => import('./Cardinals')),
 };

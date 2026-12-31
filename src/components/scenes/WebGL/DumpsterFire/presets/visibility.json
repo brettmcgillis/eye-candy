@@ -1,8 +1,9 @@
 {
-  "public": [
-    "Brick Blaster",
-    "Default",
-    "DumpsterFire64"
-  ],
-  "private": []
+  "public": ["Brick Blaster", "Default", "DumpsterFire64"],
+  "private": [],
+  "publicAddedAt": {
+    "Brick Blaster": "2026-05-30",
+    "Default": "2026-05-30",
+    "DumpsterFire64": "2026-12-29"
+  }
 }

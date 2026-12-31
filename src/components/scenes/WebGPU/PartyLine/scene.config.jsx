@@ -10,6 +10,7 @@ export default {
   label: 'Party Line',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-10-11',
   hideUI: true,
   icon: SceneIcon,
   Component: lazy(() => import('./PartyLine')),

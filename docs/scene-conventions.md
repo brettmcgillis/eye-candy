@@ -420,6 +420,9 @@ for it, and delete the file otherwise.
 - `hideUI: true` hides the app overlay (version tag, Leva, corner panels)
   whenever the scene is open — for scenes with their own full-screen UI, like
   `WebGPU/PartyLine`. Shift+H still toggles it.
+- Showcase scenes carry `addedAt: 'YYYY-MM-DD'` (the date the scene was
+  published to Showcase) for Gallery sorting. Set it when promoting a scene or
+  from Cataloggr's scene detail panel.
 - `route` is optional and defaults to `id`. Set it explicitly only when a
   scene needs a URL slug distinct from its sibling in the other channel — the
   repo convention is an explicit `-webgpu` suffix (e.g. `crtTest-webgpu`).

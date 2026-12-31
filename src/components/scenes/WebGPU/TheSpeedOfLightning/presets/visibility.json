@@ -1,4 +1,7 @@
 {
   "public": ["Dark"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Dark": "2026-09-03"
+  }
 }

@@ -1080,6 +1080,30 @@
   white-space: nowrap;
 }
 
+.cataloggr-detail__date,
+.cataloggr-detail__date label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--dev-text-muted);
+  font-size: 0.68rem;
+}
+
+.cataloggr-detail__date {
+  margin-top: 0.35rem;
+}
+
+.cataloggr-detail__date input {
+  padding: 0.12rem 0.35rem;
+  border: 1px solid var(--dev-border);
+  border-radius: 4px;
+  background: var(--dev-surface-subtle);
+  color: var(--dev-text);
+  font-family: var(--dev-mono);
+  font-size: 0.68rem;
+}
+
 .cataloggr-detail__close {
   display: inline-grid;
   place-items: center;

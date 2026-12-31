@@ -1,4 +1,7 @@
 {
   "public": ["Grand Tour"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Grand Tour": "2026-11-05"
+  }
 }

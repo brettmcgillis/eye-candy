@@ -141,3 +141,11 @@ export function savePresetVisibility(sourcePath, presetName, visibility) {
     body: JSON.stringify({ presetName, sourcePath, visibility }),
   });
 }
+
+export function saveSceneAddedAt(sourcePath, addedAt) {
+  return request('/dev-api/cataloggr/scene-date', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ addedAt, sourcePath }),
+  });
+}

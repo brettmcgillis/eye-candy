@@ -22,6 +22,7 @@ export default {
   label: 'LoGlow',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2024-01-18',
   icon: SceneIcon,
   Component: lazy(() => import('./LoGlow')),
 };

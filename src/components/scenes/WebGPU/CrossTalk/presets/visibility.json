@@ -5,5 +5,11 @@
     "RadianceCascades",
     "Waterworks"
   ],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "CloudConnected": "2026-07-06",
+    "GravityRooms": "2026-07-21",
+    "RadianceCascades": "2026-07-21",
+    "Waterworks": "2026-07-08"
+  }
 }

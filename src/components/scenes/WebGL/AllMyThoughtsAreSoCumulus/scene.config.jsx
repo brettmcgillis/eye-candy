@@ -22,6 +22,7 @@ export default {
   label: 'All My Thoughts Are So Cumulus',
   channel: 'webgl',
   area: 'showcase',
+  addedAt: '2023-12-11',
   icon: SceneIcon,
   Component: lazy(() => import('./AllMyThoughtsAreSoCumulus')),
 };

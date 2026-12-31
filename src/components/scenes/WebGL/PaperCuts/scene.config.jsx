@@ -16,6 +16,7 @@ export default {
   label: 'Paper Cuts',
   channel: 'webgl',
   area: 'showcase',
+  addedAt: '2024-04-15',
   icon: SceneIcon,
   Component: lazy(() => import('./PaperCuts')),
 };

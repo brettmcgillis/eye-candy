@@ -10,6 +10,7 @@ export default {
   label: 'Windswept',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-07-29',
   icon: SceneIcon,
   Component: lazy(() => import('./Windswept')),
 };

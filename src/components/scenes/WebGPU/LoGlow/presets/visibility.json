@@ -1,4 +1,9 @@
 {
   "public": ["Default", "Mondrian", "Trixelate"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Default": "2024-01-18",
+    "Mondrian": "2026-07-22",
+    "Trixelate": "2026-09-26"
+  }
 }

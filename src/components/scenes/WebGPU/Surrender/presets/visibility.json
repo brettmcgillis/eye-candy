@@ -1,4 +1,9 @@
 {
   "public": ["Autumn", "Spring", "Surrender"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Autumn": "2026-09-22",
+    "Spring": "2026-05-09",
+    "Surrender": "2026-05-09"
+  }
 }

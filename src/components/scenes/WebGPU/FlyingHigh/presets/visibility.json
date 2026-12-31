@@ -1,4 +1,9 @@
 {
   "public": ["Day", "Endless Flight", "Night"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Day": "2026-11-11",
+    "Endless Flight": "2026-11-11",
+    "Night": "2026-11-11"
+  }
 }

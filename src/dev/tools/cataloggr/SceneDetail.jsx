@@ -34,7 +34,15 @@ function isTypingTarget(target) {
   );
 }
 
-function VisibilityToggle({ disabled, onChange, presetName, value }) {
+function todayIsoDate() {
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function VisibilityToggle({ addedAt, disabled, onChange, presetName, value }) {
   return (
     <span
       aria-label={`Visibility of ${presetName}`}
@@ -42,22 +50,24 @@ function VisibilityToggle({ disabled, onChange, presetName, value }) {
       data-state={value ?? 'unreviewed'}
       role="group"
     >
-      {['public', 'private'].map((state) => (
-        <button
-          aria-pressed={value === state}
-          disabled={disabled}
-          key={state}
-          onClick={() => onChange(value === state ? null : state)}
-          title={
-            value === state
-              ? `Marked ${state}; click to mark unreviewed`
-              : `Mark ${state}`
-          }
-          type="button"
-        >
-          {state === 'public' ? 'Public' : 'Private'}
-        </button>
-      ))}
+      {['public', 'private'].map((state) => {
+        const activeTitle =
+          state === 'public' && addedAt
+            ? `Marked public on ${addedAt}; click to mark unreviewed`
+            : `Marked ${state}; click to mark unreviewed`;
+        return (
+          <button
+            aria-pressed={value === state}
+            disabled={disabled}
+            key={state}
+            onClick={() => onChange(value === state ? null : state)}
+            title={value === state ? activeTitle : `Mark ${state}`}
+            type="button"
+          >
+            {state === 'public' ? 'Public' : 'Private'}
+          </button>
+        );
+      })}
     </span>
   );
 }
@@ -136,6 +146,7 @@ function PublishTargets({
                   visibility={state}
                 />
                 <VisibilityToggle
+                  addedAt={visibility?.publicAddedAt?.[presetName] ?? null}
                   disabled={disabled}
                   onChange={(next) =>
                     onVisibilityChange(entry.sourcePath, presetName, next)
@@ -270,8 +281,10 @@ function BylineEditor({ onError, onSaved, sourcePath }) {
 }
 
 function SceneDetail({
+  addedAt,
   disabled,
   entry,
+  onAddedAtChange,
   onCapture,
   onCaptureScreenshot,
   onClose,
@@ -407,6 +420,36 @@ function SceneDetail({
             <span>{entry.channelLabel}</span>
             <code>{entry.sourcePath}</code>
           </span>
+          {entry.area === 'showcase' ? (
+            <span className="cataloggr-detail__date">
+              <label htmlFor="cataloggr-showcase-date">
+                Showcase date
+                <input
+                  disabled={disabled}
+                  id="cataloggr-showcase-date"
+                  onChange={(event) => {
+                    if (event.target.value) {
+                      onAddedAtChange(entry.sourcePath, event.target.value);
+                    }
+                  }}
+                  type="date"
+                  value={addedAt ?? ''}
+                />
+              </label>
+              {!addedAt ? (
+                <button
+                  className="dev-button"
+                  disabled={disabled}
+                  onClick={() =>
+                    onAddedAtChange(entry.sourcePath, todayIsoDate())
+                  }
+                  type="button"
+                >
+                  Stamp today
+                </button>
+              ) : null}
+            </span>
+          ) : null}
         </div>
         {entry.path ? (
           <a

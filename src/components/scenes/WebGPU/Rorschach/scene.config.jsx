@@ -22,6 +22,7 @@ export default {
   label: 'Rorschach',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-09-07',
   icon: SceneIcon,
   Component: lazy(() => import('./Rorschach')),
 };

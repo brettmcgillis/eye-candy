@@ -1,4 +1,7 @@
 {
   "public": ["An Ocean Implied"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "An Ocean Implied": "2026-08-22"
+  }
 }

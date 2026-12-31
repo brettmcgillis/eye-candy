@@ -10,6 +10,7 @@ export default {
   label: 'Flora',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-09-19',
   icon: SceneIcon,
   Component: lazy(() => import('./Flora')),
 };

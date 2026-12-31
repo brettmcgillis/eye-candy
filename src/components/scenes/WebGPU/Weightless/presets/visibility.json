@@ -1,4 +1,8 @@
 {
   "public": ["Default", "Sketchbook"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Default": "2026-07-11",
+    "Sketchbook": "2026-07-11"
+  }
 }

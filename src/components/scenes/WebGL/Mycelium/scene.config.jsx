@@ -15,6 +15,7 @@ export default {
   label: 'Mycelium',
   channel: 'webgl',
   area: 'showcase',
+  addedAt: '2026-04-03',
   icon: SceneIcon,
   Component: lazy(() => import('./Mycelium')),
 };

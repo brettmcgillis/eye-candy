@@ -10,6 +10,7 @@ export default {
   label: 'Shoreline',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-12-21',
   icon: SceneIcon,
   Component: lazy(() => import('./Shoreline')),
 };

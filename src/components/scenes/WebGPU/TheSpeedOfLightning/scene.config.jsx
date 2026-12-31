@@ -10,6 +10,7 @@ export default {
   label: 'The Speed Of Lightning',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-09-03',
   icon: SceneIcon,
   Component: lazy(() => import('./TheSpeedOfLightning')),
 };

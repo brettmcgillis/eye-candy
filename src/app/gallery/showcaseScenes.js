@@ -1,4 +1,6 @@
-import getPublicPresets from '../presetVisibility';
+import getPublicPresets, {
+  getLatestPublicPresetDate,
+} from '../presetVisibility';
 import { CHANNELS, getScenePath } from '../sceneRegistry';
 
 const configModules = import.meta.glob(
@@ -73,13 +75,14 @@ function toShowcaseScenes() {
         if (seenDirs.has(dir)) return;
         seenDirs.add(dir);
         const thumbnail = thumbnails[`${dir}/thumbnail.webp`] ?? null;
-        const publicPresets = getPublicPresets(
-          dir.replace(/^(?:\.\.\/)+components\/scenes\//u, '')
-        );
+        const sourceDir = dir.replace(/^(?:\.\.\/)+components\/scenes\//u, '');
+        const publicPresets = getPublicPresets(sourceDir);
         scenes.push({
           id: entry.id,
           label: entry.title || entry.label || entry.id,
           channel: CHANNELS[entry.channel],
+          addedAt: entry.addedAt ?? null,
+          latestPresetAt: getLatestPublicPresetDate(sourceDir),
           byline: bylines[`${dir}/byline.md`]?.trim() || entry.byline || null,
           linkDisabled: entry.galleryLink === false,
           path: getScenePath('showcase', entry.route ?? entry.id),

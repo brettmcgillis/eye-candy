@@ -83,6 +83,7 @@ export function buildCatalogScenes(
           icon: entry.icon ?? null,
           area: entry.area,
           areaLabel: AREAS[entry.area],
+          addedAt: entry.addedAt ?? null,
           path:
             registeredScene?.path ??
             getScenePath(entry.area, entry.route ?? entry.id),

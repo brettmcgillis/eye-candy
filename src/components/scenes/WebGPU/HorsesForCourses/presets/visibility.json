@@ -1,4 +1,9 @@
 {
   "public": ["Default", "Heavy Rust", "Polished Bronze"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Default": "2026-06-05",
+    "Heavy Rust": "2026-06-05",
+    "Polished Bronze": "2026-06-05"
+  }
 }

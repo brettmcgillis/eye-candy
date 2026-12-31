@@ -1,8 +1,9 @@
 {
-  "public": [
-    "Claymation",
-    "Default Rings",
-    "Static"
-  ],
-  "private": []
+  "public": ["Claymation", "Default Rings", "Static"],
+  "private": [],
+  "publicAddedAt": {
+    "Claymation": "2026-12-31",
+    "Default Rings": "2023-12-11",
+    "Static": "2026-04-03"
+  }
 }

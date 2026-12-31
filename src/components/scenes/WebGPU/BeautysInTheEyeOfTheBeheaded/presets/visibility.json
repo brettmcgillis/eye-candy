@@ -1,4 +1,7 @@
 {
   "public": ["Default"],
-  "private": []
+  "private": [],
+  "publicAddedAt": {
+    "Default": "2026-05-18"
+  }
 }

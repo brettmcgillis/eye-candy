@@ -17,6 +17,7 @@ export default {
   label: "Quinn's Dice",
   channel: 'webgl',
   area: 'showcase',
+  addedAt: '2026-02-18',
   icon: SceneIcon,
   Component: lazy(() => import('./QuinnsDice')),
 };

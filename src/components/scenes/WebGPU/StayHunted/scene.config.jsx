@@ -10,6 +10,7 @@ export default {
   label: 'Stay Hunted',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-11-04',
   icon: SceneIcon,
   Component: lazy(() => import('./StayHunted')),
 };

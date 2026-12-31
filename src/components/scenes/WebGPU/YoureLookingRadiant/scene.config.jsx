@@ -10,6 +10,7 @@ export default {
   label: "You're Looking Radiant",
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-09-09',
   icon: SceneIcon,
   Component: lazy(() => import('./YoureLookingRadiant')),
 };

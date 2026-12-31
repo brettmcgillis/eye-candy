@@ -10,6 +10,7 @@ export default {
   label: 'Cross Talk',
   channel: 'webgpu',
   area: 'showcase',
+  addedAt: '2026-07-06',
   galleryLink: false,
   title: false,
   icon: SceneIcon,

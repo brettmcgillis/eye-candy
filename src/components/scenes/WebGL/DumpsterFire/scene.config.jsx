@@ -10,6 +10,7 @@ export default {
   label: 'Dumpster Fire',
   channel: 'webgl',
   area: 'showcase',
+  addedAt: '2026-05-30',
   icon: SceneIcon,
   Component: lazy(() => import('./DumpsterFire')),
 };

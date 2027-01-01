@@ -115,16 +115,25 @@ export function sporeSites(seed) {
 export function shallows(seed) {
   const random = mulberry32(seed);
   const sites = [
-    [0.416, 0.719, 0.052, 0],
-    [0.442, 0.655, 0.028, 0],
-    [0.559, 0.626, 0.033, 2],
-    [0.592, 0.713, 0.043, 1],
-    [0.527, 0.779, 0.028, 3],
-    [0.475, 0.752, 0.013, 0],
+    // Flanking hero mold colonies framing an open luminous Snell's window channel
+    [0.31, 0.43, 0.085, 2],
+    [0.39, 0.35, 0.046, 2],
+    [0.69, 0.46, 0.088, 0],
+    [0.74, 0.38, 0.048, 0],
+    [0.54, 0.67, 0.072, 1],
+    [0.39, 0.68, 0.044, 3],
+    // Outer colonies for layered depth, dish-rim silhouettes, and light shafts
+    [0.19, 0.58, 0.068, 0],
+    [0.81, 0.62, 0.064, 2],
+    [0.31, 0.82, 0.068, 2],
+    [0.67, 0.81, 0.064, 0],
+    [0.52, 0.24, 0.058, 0],
+    [0.24, 0.29, 0.05, 3],
+    [0.76, 0.27, 0.046, 2],
   ];
   return sites.map(([x, y, r, s]) => [
-    x + (random() - 0.5) * 0.012,
-    y + (random() - 0.5) * 0.012,
+    x + (random() - 0.5) * 0.014,
+    y + (random() - 0.5) * 0.014,
     r,
     s,
   ]);

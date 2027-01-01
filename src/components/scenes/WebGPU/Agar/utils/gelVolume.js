@@ -23,7 +23,10 @@ const field = (sim, p) => texture(sim.immersion, p).level(0);
 const lateral = (ray) => ray.xz.mul(vec2(1, -1));
 
 export function surfaceNormal(sim, p) {
-  const h = (x, y) => field(sim, p.add(vec2(x / 256, y / 256))).w;
+  const h = (x, y) => {
+    const q = p.add(vec2(x / 256, y / 256));
+    return field(sim, q).w.sub(texture(sim.bed, q).level(0).y.mul(0.046));
+  };
   const dx = h(-1, 0).sub(h(1, 0));
   const dz = h(0, 1).sub(h(0, -1));
   return vec3(dx, 12 / 256, dz).normalize();
@@ -161,7 +164,10 @@ export default function gelVolume(sim, p, s) {
   const normal = surfaceNormal(sim, p);
   const incident = positionWorld.sub(cameraPosition).normalize();
   const ray = refract(incident, normal, sim.u.ior.reciprocal());
-  const distance = field(sim, p).w.add(0.235).div(ray.y.negate().max(0.45));
+  const distance = field(sim, p)
+    .w.sub(s.bed.y.mul(0.046))
+    .add(0.235)
+    .div(ray.y.negate().max(0.45));
   const bottom = p.add(lateral(ray).mul(distance.div(6)));
   const extinction = sim.u.tint
     .max(vec3(0.004))

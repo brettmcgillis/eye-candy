@@ -58,7 +58,7 @@ export default function diffusion(mass, bed) {
       .mul(0.043)
       .add(diffuse.x.mul(0.012))
       .add(rim.mul(0.084))
-      .sub(medium.y.mul(0.112));
+      .sub(medium.y.mul(0.078));
     textureStore(y, q, vec4(tight.x, diffuse.x, diffuse.y, height));
   })().compute(size * size);
   return {

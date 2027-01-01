@@ -1,6 +1,7 @@
 import {
   Fn,
   float,
+  ivec2,
   mix,
   mx_noise_float as noise,
   smoothstep,
@@ -62,15 +63,32 @@ export default function topography(n, [mass, gel], target, immersion, cinema) {
       const { dry, cracks } = damage(p, age, cloud, warp);
       body = mound.mul(dry.mul(0.52).oneMinus()).sub(cracks.mul(0.044));
     }
+    const gStep = Math.max(2, Math.round(n / 256));
+    const sampleGroove = (dx, dy) =>
+      textureLoad(
+        gel,
+        ivec2(q.x.add(dx).clamp(0, n - 1), q.y.add(dy).clamp(0, n - 1))
+      ).y;
+    const nearGroove = sampleGroove(gStep, 0)
+      .add(sampleGroove(-gStep, 0))
+      .add(sampleGroove(0, gStep))
+      .add(sampleGroove(0, -gStep))
+      .mul(0.25);
+    const scrapeBerm = nearGroove
+      .mul(bed.y.oneMinus())
+      .mul(smoothstep(0.6, 8, age));
     const height = body
       .mul(smoothstep(0, 17, age).mul(0.67).add(0.33))
+      .add(scrapeBerm.mul(0.085))
       .add(smoothstep(0.035, 0.65, bed.w).mul(0.036))
       .add(edge.mul(0.071))
-      .sub(bed.y.mul(0.112));
+      .sub(bed.y.mul(0.128));
     if (immersion) {
       const boundary = texture(immersion, p).level(0);
       const cap = height.sub(smoothstep(0, 21, age).mul(0.055)).sub(0.012);
-      const wet = boundary.w.add(smoothstep(0.035, 0.65, bed.w).mul(0.032));
+      const wet = boundary.w
+        .sub(bed.y.mul(0.046))
+        .add(smoothstep(0.035, 0.65, bed.w).mul(0.032));
       textureStore(output, q, vec4(cap.max(wet), ridges, warp, cloud));
     } else textureStore(output, q, vec4(height, ridges, warp, cloud));
   })().compute(n * n);

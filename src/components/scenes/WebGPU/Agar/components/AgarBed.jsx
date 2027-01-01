@@ -14,7 +14,7 @@ import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 import isMobileDevice from '@utils/isMobileDevice';
 
 import useResource from '../hooks/useResource';
-import macroSkin from '../utils/macroSkin';
+import macroSkin, { colonyUnderside } from '../utils/macroSkin';
 import { gelColor, grain, relief, sample, velvet } from '../utils/surface';
 import GelSurface from './GelSurface';
 
@@ -67,21 +67,31 @@ function createSkin(sim) {
   material.clearcoatNormalNode = material.normalNode;
   return material;
 }
-function AgarBed({ sim }) {
+function AgarBed({ sim, under = false }) {
   const material = useMemo(
-    () => (sim.macro ? macroSkin(sim) : createSkin(sim)),
-    [sim]
+    () => (sim.macro ? macroSkin(sim, under) : createSkin(sim)),
+    [sim, under]
+  );
+  const underside = useMemo(
+    () => (under && sim.macro && sim.immersion ? colonyUnderside(sim) : null),
+    [sim, under]
   );
   const steps = sim.macro
-    ? Math.min(isMobileDevice() ? 240 : 448, sim.n)
+    ? Math.min(isMobileDevice() ? 256 : 512, sim.n)
     : sim.n / 2;
   useResource(material);
+  useResource(underside);
   return (
     <>
-      {sim.immersion && <GelSurface sim={sim} />}
+      {sim.immersion && <GelSurface sim={sim} under={under} />}
       <mesh rotation-x={-Math.PI / 2} material={material}>
         <planeGeometry args={[6, 6, steps, steps]} />
       </mesh>
+      {underside && (
+        <mesh rotation-x={-Math.PI / 2} material={underside}>
+          <planeGeometry args={[6, 6, steps, steps]} />
+        </mesh>
+      )}
     </>
   );
 }

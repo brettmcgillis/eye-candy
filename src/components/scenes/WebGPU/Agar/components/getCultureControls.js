@@ -1,6 +1,9 @@
 import { folder } from 'leva';
 
-import { PATTERN_LAYOUT_IDS } from '@modules/agarPatterns';
+import {
+  MESSAGE_SPECIES_OPTIONS,
+  PATTERN_LAYOUT_IDS,
+} from '@modules/agarPatterns';
 
 import { portraits } from '../utils/portraits';
 
@@ -31,10 +34,19 @@ export default function getCultureControls(values) {
             ...PATTERN_LAYOUT_IDS,
           ],
         },
+        message: {
+          label: 'Message',
+          value: values.message,
+        },
+        messageSpecies: {
+          label: 'Message culture',
+          value: values.messageSpecies,
+          options: MESSAGE_SPECIES_OPTIONS,
+        },
         resolution: {
           label: 'Grid',
           value: values.resolution,
-          options: [512, 1024],
+          options: [512, 1024, 2048],
         },
         speed: range('Growth speed', values.speed, 0, 16, 0.25),
         branching: { label: 'Branching in gel', value: values.branching },
@@ -48,7 +60,7 @@ export default function getCultureControls(values) {
         film: {
           label: 'Optics',
           value: values.film,
-          options: ['Standard', 'Macro film', 'Submerged', 'Submerged angled'],
+          options: ['Standard', 'Macro film', 'Submerged'],
         },
         pull: range('Focus pull', values.pull, 0, 1, 0.05),
         macro: { label: 'Macro relief', value: values.macro },

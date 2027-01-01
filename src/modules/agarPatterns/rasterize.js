@@ -1,3 +1,5 @@
+import { SQUARES_H } from '@utils/argylePattern';
+
 import { MARK_POLYGONS, TURBOFLEX_BITMAP } from './bakedMarks';
 
 // Fast deterministic hash + smooth value noise in [0, 1] for organic edges.
@@ -37,6 +39,7 @@ export function fbm2d(u, v, seed = 1) {
 // Mark-space ([-0.5, 0.5], +Y up) -> Dish UV ([0, 1], +v up).
 // Agar maps PlaneGeometry UV with u left->right and v bottom->top, matching +Y up.
 export const MARK_FIT = {
+  argyle: { scale: 0.84, ox: 0.5, oy: 0.5 },
   bret: { scale: 0.78, ox: 0.5, oy: 0.5 },
   reversal: { scale: 0.84, ox: 0.5, oy: 0.5 },
   turboflex: { scale: 0.84, ox: 0.5, oy: 0.515 },
@@ -166,6 +169,55 @@ export function signedDistanceField(mask, n) {
     sdf[i] = mask[i] ? distToOut[i] : -distToIn[i];
   }
   return sdf;
+}
+
+const ARGYLE_SPAN = 4 * Math.SQRT2;
+
+function argyleDiamondRing({ sx, sy }) {
+  return [
+    [-0.5, -0.5],
+    [0.5, -0.5],
+    [0.5, 0.5],
+    [-0.5, 0.5],
+  ].map(([dx, dy]) => {
+    const gx = sx + dx;
+    const gy = sy + dy;
+    // Rotate +45° in canvas space (Y down) and flip Y to match +v up in dish UV,
+    // keeping SQUARES_H horizontal (wings left/right).
+    return [
+      (gx - gy) / Math.SQRT2 / ARGYLE_SPAN,
+      -(gx + gy) / Math.SQRT2 / ARGYLE_SPAN,
+    ];
+  });
+}
+
+export function getArgylePolygons() {
+  const base = [];
+  const top = [];
+  SQUARES_H.forEach((sq) => {
+    const ring = argyleDiamondRing(sq);
+    if (sq.layer === 't') top.push(ring);
+    else base.push(ring);
+  });
+  return { base, top };
+}
+
+export function rasterizeArgyle(n, fit = MARK_FIT.argyle) {
+  const { base, top } = getArgylePolygons();
+  const baseMask = rasterizePolygons(base, n, fit);
+  const topMask = rasterizePolygons(top, n, fit);
+  const unionMask = new Uint8Array(n * n);
+  for (let i = 0; i < n * n; i += 1) {
+    unionMask[i] = baseMask[i] || topMask[i] ? 1 : 0;
+  }
+  return {
+    baseMask,
+    topMask,
+    unionMask,
+    baseSdf: signedDistanceField(baseMask, n),
+    topSdf: signedDistanceField(topMask, n),
+    unionSdf: signedDistanceField(unionMask, n),
+  };
 }
 
 export function rasterizeMarkLayers(logoId, n, fit = MARK_FIT[logoId]) {

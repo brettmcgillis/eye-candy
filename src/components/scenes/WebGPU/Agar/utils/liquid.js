@@ -54,7 +54,9 @@ export function meniscus(center, height, r, mass, amber) {
     .mul(varying(radius))
     .mul(cameraProjectionMatrix.element(1).y)
     .div(positionView.z.abs().max(0.01));
-  const backdrop = viewportSharedTexture(screenUV.add(shift)).rgb;
+  const backdrop = viewportSharedTexture(
+    screenUV.add(shift).clamp(vec2(0.002), vec2(0.998))
+  ).rgb;
   const absorption = tint.max(vec3(0.006)).log().mul(facing.mul(0.56)).exp();
   const catchlight = smoothstep(
     0.82,
@@ -64,8 +66,8 @@ export function meniscus(center, height, r, mass, amber) {
   const colorNode = tint.mul(0.086);
   const emissiveNode = backdrop
     .mul(absorption)
-    .mul(0.83)
-    .add(tint.mul(facing).mul(0.17))
+    .mul(0.91)
+    .add(tint.mul(facing).mul(0.09))
     .add(vec3(1, 0.95, 0.86).mul(catchlight).mul(2.2));
   const opacityNode = float(0.97);
   const roughnessNode = float(0.105);

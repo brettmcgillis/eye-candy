@@ -92,14 +92,14 @@ export default function createCulture(
 
   let slime = false;
   const starter = startCulture(n, a, u, seeds, empty, init, scatter);
-  function reset(gl, seed, layout, blank = false) {
+  function reset(gl, seed, layout, blank = false, patternOptions = null) {
     u.clock.value = 0;
     elapsed = 0;
-    slime = starter.reset(gl, seed, layout, blank);
+    slime = starter.reset(gl, seed, layout, blank, patternOptions);
     network?.init(gl, blank || layout === 'spores');
     if (!blank && (layout === 'gold' || layout === 'shallows')) {
       u.advance.value = 1;
-      for (let i = 0; i < (layout === 'gold' ? 12 : 5); i += 1) {
+      for (let i = 0; i < (layout === 'gold' ? 12 : 16); i += 1) {
         u.tick.value += 1;
         gl.compute(pair);
       }

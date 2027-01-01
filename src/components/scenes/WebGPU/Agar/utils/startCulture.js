@@ -27,7 +27,7 @@ export default function startCulture(
     count,
   } = uniforms;
   let uploader;
-  function reset(gl, seed, layout, blank) {
+  function reset(gl, seed, layout, blank, patternOptions) {
     const life = layout === 'spores';
     lifecycle.value = Number(life);
     bolts.value = 0;
@@ -43,7 +43,12 @@ export default function startCulture(
       return false;
     }
     if (isPatternLayout(layout)) {
-      const field = buildPatternField(layout, { n, seed });
+      const field = buildPatternField(layout, {
+        n,
+        seed,
+        message: patternOptions?.message,
+        messageSpecies: patternOptions?.messageSpecies,
+      });
       uploader ??= createPatternUploader(n, a);
       uploader.upload(gl, field);
       if (field.enableSlime && field.physarumOrigins.length) {
@@ -72,9 +77,9 @@ export default function startCulture(
     radius.value = web ? 0.36 : 0.092;
     active.value = web ? 1 : 0.11;
     if (layout === 'shallows') {
-      stroke.value.set(0, 0, 0.532, 0.694);
-      radius.value = 0.036;
-      active.value = 0.017;
+      stroke.value.set(0, 0, 0.51, 0.48);
+      radius.value = 0.052;
+      active.value = 0.038;
     }
     if (portrait) {
       stroke.value.set(0, 0, 0.5, 0.5);

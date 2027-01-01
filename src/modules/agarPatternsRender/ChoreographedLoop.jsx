@@ -101,62 +101,32 @@ function ChoreographedLoop({
 
     const worldX = (state.u - 0.5) * 6;
     const worldZ = (0.5 - state.v) * 6;
-    const surfaceY = sim.macro ? 0.25 : 0.1;
-    const liftY = state.liftHeight * 0.58;
+    const surfaceY = sim.macro ? 0.23 : 0.1;
+    const liftY = state.liftHeight * 0.42;
     group.position.set(worldX, surfaceY + liftY, worldZ);
 
-    // Subtle hand tilt when lifted vs pressing into the agar bed.
-    group.rotation.z = -0.06 - state.liftHeight * 0.18;
+    // Subtle lift tilt between strokes without protruding handles.
+    group.rotation.z = -0.03 - state.liftHeight * 0.1;
     if (tipRef.current) {
-      if (state.nib) {
-        // Align flat chisel spatula edge with the nib angle in dish XZ plane.
-        tipRef.current.rotation.y = state.nib.angleRad;
-        tipRef.current.scale.set(
-          Math.max(0.4, (state.nib.halfWidth * 12) / 0.28),
-          1,
-          Math.max(0.4, (state.nib.halfThickness * 12) / 0.07)
-        );
-      } else {
-        const s = Math.max(0.45, state.radius / 0.022);
-        tipRef.current.scale.setScalar(s);
-      }
+      const effectiveRadius = state.nib
+        ? Math.max(state.radius, state.nib.halfWidth * 0.85)
+        : state.radius;
+      const s = Math.max(0.45, effectiveRadius / 0.022);
+      tipRef.current.scale.setScalar(s);
     }
   }, -2);
 
   if (!driver) return null;
   const isScrape = driver.meta.tool === 5;
-  const usesChisel = Boolean(driver.timeline.strokes[0]?.nib);
 
   return (
     <group ref={groupRef} visible={false}>
-      {usesChisel ? (
-        <mesh ref={tipRef} position={[0, 0.02, 0]}>
-          <boxGeometry args={[0.28, 0.045, 0.07]} />
-          <meshStandardMaterial
-            color="#e4f0f2"
-            metalness={0.62}
-            roughness={0.18}
-          />
-        </mesh>
-      ) : (
-        <mesh ref={tipRef} rotation-x={-Math.PI / 2}>
-          <torusGeometry args={[0.132, 0.01, 8, 48]} />
-          <meshStandardMaterial
-            color="#e4f0f2"
-            metalness={0.55}
-            roughness={0.2}
-          />
-        </mesh>
-      )}
-      <mesh
-        position={isScrape ? [0.42, 0.34, 0] : [0.36, 0.42, 0]}
-        rotation-z={isScrape ? -0.88 : -0.68}
-      >
-        <cylinderGeometry args={[0.032, 0.013, 0.92, 12]} />
+      <mesh ref={tipRef} rotation-x={-Math.PI / 2}>
+        <torusGeometry args={[0.132, isScrape ? 0.0075 : 0.009, 10, 56]} />
         <meshStandardMaterial
-          color="#b8c9d4"
-          metalness={0.62}
-          roughness={0.18}
+          color={isScrape ? '#f5efe6' : '#deeeee'}
+          metalness={isScrape ? 0.52 : 0.42}
+          roughness={isScrape ? 0.16 : 0.2}
         />
       </mesh>
     </group>

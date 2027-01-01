@@ -1,29 +1,54 @@
-import React, { memo, useMemo, useRef } from 'react';
+import React, { memo, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { useFrame } from '@react-three/fiber';
 
 import { Matrix4 } from 'three/webgpu';
 
+const MAX_BLOCKERS = 64;
+
 function BlockerObjects({ sim }) {
   const mesh = useRef();
   const matrix = useMemo(() => new Matrix4(), []);
+  const hidden = useMemo(() => new Matrix4().makeScale(0, 0, 0), []);
   const last = useRef(-1);
-  useFrame(() => {
-    if (last.current === sim.revision) return;
-    last.current = sim.revision;
-    mesh.current.count = sim.blockers.length;
-    for (let i = 0; i < sim.blockers.length; i += 1) {
-      const [x, y] = sim.blockers[i];
-      mesh.current.setMatrixAt(
-        i,
-        matrix.makeTranslation((x - 0.5) * 6, 0.085, (0.5 - y) * 6)
-      );
+
+  useLayoutEffect(() => {
+    const inst = mesh.current;
+    if (!inst) return;
+    // Keep WebGPU's compiled instance matrix uniform array at full capacity
+    // instead of baking length 1 on the first dropped blocker.
+    inst.count = MAX_BLOCKERS;
+    for (let i = 0; i < MAX_BLOCKERS; i += 1) {
+      inst.setMatrixAt(i, hidden);
     }
-    mesh.current.instanceMatrix.needsUpdate = true;
+    inst.instanceMatrix.needsUpdate = true;
+    inst.visible = false;
+  }, [hidden]);
+
+  useFrame(() => {
+    const inst = mesh.current;
+    if (!inst || last.current === sim.revision) return;
+    last.current = sim.revision;
+    const { length } = sim.blockers;
+    inst.visible = length > 0;
+    if (length === 0) return;
+    for (let i = 0; i < MAX_BLOCKERS; i += 1) {
+      if (i < length) {
+        const [x, y] = sim.blockers[i];
+        inst.setMatrixAt(
+          i,
+          matrix.makeTranslation((x - 0.5) * 6, 0.085, (0.5 - y) * 6)
+        );
+      } else {
+        inst.setMatrixAt(i, hidden);
+      }
+    }
+    inst.instanceMatrix.needsUpdate = true;
   });
+
   return (
     <instancedMesh
-      args={[undefined, undefined, 64]}
+      args={[undefined, undefined, MAX_BLOCKERS]}
       ref={mesh}
       frustumCulled={false}
     >

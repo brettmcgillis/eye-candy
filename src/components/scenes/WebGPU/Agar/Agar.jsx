@@ -39,7 +39,7 @@ function Agar() {
   const [cleared, setCleared] = useState(null);
   const sim = useCultureSim(config, paused);
   const replayKey = `${config.seed}-${config.layout}-${config.revision}-${take}`;
-  const under = config.film.startsWith('Submerged');
+  const under = config.film === 'Submerged';
   const size = useThree((state) => state.size);
   useLayoutEffect(() => {
     // Rebind the WebGPU canvas attachments on a preset switch without changing CSS size or DPR.
@@ -51,38 +51,42 @@ function Agar() {
       <CameraRig
         apiRef={config.cameraApiRef}
         camera={config.camera}
-        orbitInteractionEnabled={!under && tool === 8}
+        orbitInteractionEnabled={under || tool === 8 || tool === 9}
       />
-      {under ? (
-        <Submerged sim={sim} />
-      ) : (
-        <>
-          <LightingRig lighting={config.lighting} />
-          <DishStage
-            gel={config.gel}
-            tableColor={config.tableColor}
-            volume={!!sim.immersion}
-          />
-          <AgarBed key={`bed-${fieldKey}`} sim={sim} />
-          <ColonyLayers key={`layers-${fieldKey}`} sim={sim} />
-          {sim.cinema && <Sporophores sim={sim} />}
-          <GuttationDroplets key={`dew-${fieldKey}`} sim={sim} />
-          <BlockerObjects key={fieldKey} sim={sim} />
-          <CursorTool
-            key={replayKey}
-            sim={sim}
-            tool={tool}
-            brush={config.brush}
-          />
-          {cleared !== replayKey && (
-            <ChoreographedLoop
-              sim={sim}
-              layout={config.layout}
-              paused={paused || !config.speed}
-              replayKey={replayKey}
-            />
-          )}
-        </>
+      <LightingRig lighting={config.lighting} />
+      <DishStage
+        gel={config.gel}
+        tableColor={config.tableColor}
+        macro={!!sim.macro}
+        volume={!!sim.immersion}
+        under={under}
+      />
+      <AgarBed key={`bed-${fieldKey}-${under}`} sim={sim} under={under} />
+      <ColonyLayers
+        key={`layers-${fieldKey}-${under}`}
+        sim={sim}
+        under={under}
+      />
+      {sim.cinema && <Sporophores sim={sim} under={under} />}
+      <GuttationDroplets key={`dew-${fieldKey}`} sim={sim} />
+      <BlockerObjects key={fieldKey} sim={sim} />
+      {under && <Submerged sim={sim} />}
+      {!under && (
+        <CursorTool
+          key={replayKey}
+          sim={sim}
+          tool={tool}
+          brush={config.brush}
+          setBrush={(brush) => config.setControls({ brush })}
+        />
+      )}
+      {cleared !== replayKey && (
+        <ChoreographedLoop
+          sim={sim}
+          layout={config.layout}
+          paused={paused || !config.speed}
+          replayKey={replayKey}
+        />
       )}
       {sim.cinema && (under || config.post.enabled) ? (
         <MacroLens focusAt={focusAt} sim={sim} under={under} config={config} />
@@ -99,8 +103,24 @@ function Agar() {
       )}
       <ButtonOverlay
         under={under}
+        layout={config.layout}
+        message={config.message}
+        messageSpecies={config.messageSpecies}
+        applyMessage={(text, mode, species) => {
+          config.setControls({
+            layout: mode,
+            message: text,
+            messageSpecies: species,
+            speed: mode === 'message-grow' ? 6 : 0.25,
+          });
+          setCleared(null);
+          replay((v) => v + 1);
+        }}
         restart={() => {
-          sim.reset(gl, config.seed, config.layout);
+          sim.reset(gl, config.seed, config.layout, false, {
+            message: config.message,
+            messageSpecies: config.messageSpecies,
+          });
           replay((v) => v + 1);
         }}
         clear={() => {

@@ -84,18 +84,18 @@ export function jelly(sim, p, s) {
     .sub(0.96)
     .max(0)
     .mul(vec3(0.37, 0.21, 0.035));
-  const grazing = incident.y.abs().oneMinus().pow(4);
+  const grazing = incident.y.abs().oneMinus().pow(5);
   const top = incident.x.mul(0.68).sub(incident.z.mul(0.74));
   const strip = smoothstep(0.001, 0.019, top.sub(0.51).abs())
     .oneMinus()
     .mul(smoothstep(0.28, 0.52, p.y));
-  const sheen = vec3(0.68, 0.87, 1).mul(strip.mul(0.13).add(grazing.mul(0.72)));
+  const sheen = vec3(0.68, 0.87, 1).mul(strip.mul(0.13).add(grazing.mul(0.32)));
   return attenuation
     .mul(glow)
     .add(sheen)
     .add(color('#ffe4af').mul(beads.mul(0.29)))
     .add(nutrient)
-    .add(vec3(0.44, 0.63, 0.7).mul(grazing));
+    .add(vec3(0.24, 0.34, 0.42).mul(grazing.mul(0.45)));
 }
 
 export function spores(p, s) {

@@ -2,15 +2,15 @@ import React, { memo, useMemo } from 'react';
 
 import {
   cameraPosition,
-  color,
+  float,
   hash,
   instanceIndex,
   mix,
   mx_noise_float as noise,
+  normalView,
   positionLocal,
+  positionViewDirection,
   positionWorld,
-  reflect,
-  refract,
   smoothstep,
   texture,
   uv,
@@ -22,163 +22,198 @@ import {
   BackSide,
   InstancedBufferGeometry,
   MeshBasicNodeMaterial,
-  OctahedronGeometry,
+  PlaneGeometry,
+  SphereGeometry,
 } from 'three/webgpu';
 
-import useResource from '../hooks/useResource';
-import { air, sky, surfaceNormal } from '../utils/gelVolume';
-import { slime } from '../utils/liquid';
-import { culturePigment } from '../utils/macroSkin';
-import { sample } from '../utils/surface';
+import isMobileDevice from '@utils/isMobileDevice';
 
-function ceiling(sim) {
+import useResource from '../hooks/useResource';
+import { agarScatter, overheadAir } from '../utils/submergedOptics';
+import { cubicField } from '../utils/surface';
+
+function createSkyMaterial() {
   const m = new MeshBasicNodeMaterial({ side: BackSide });
-  const hit = uv();
-  const at = (p) => texture(sim.immersion, p).level(0);
-  const trail = (p) => texture(sim.bed, p).level(0).w;
-  const medium = at(hit);
-  m.positionNode = vec3(
-    positionLocal.xy,
-    medium.w.mul(0.29).add(trail(hit).mul(0.003))
-  );
-  const ray = positionWorld.sub(cameraPosition).normalize();
-  const clock = sim.u.clock.mul(0.054);
-  const ripple = vec2(
-    noise(hit.mul(42).add(vec2(clock, 0))),
-    noise(hit.mul(37).add(vec2(13, clock)))
-  );
-  const slope = surfaceNormal(sim, hit).xz.mul(0.34).add(ripple.mul(0.22));
-  const normal = vec3(slope.x, 1, slope.y).normalize().negate();
-  const skyRay = refract(ray, normal, sim.u.ior);
-  const window = smoothstep(0.0, 0.61, skyRay.y);
-  const bounce = reflect(ray, normal);
-  const lateral = vec2(1, -1);
-  const offset = mix(bounce.xz, skyRay.xz, window).mul(lateral);
-  const p = hit.add(offset.mul(0.0035)).add(ripple.mul(0.0032));
-  const s = sample(sim, p);
-  const mirror = hit.add(bounce.xz.mul(lateral).mul(0.055));
-  const reflected = at(mirror);
-  const rim = sky(bounce)
-    .mul(0.035)
-    .add(vec3(0.13, 0.083, 0.063));
-  const reflection = mix(rim, vec3(0.08, 0.095, 0.073), reflected.x).add(
-    vec3(0.48, 0.23, 0.01).mul(trail(mirror))
-  );
-  const lamp = skyRay.xz.distance(vec2(-0.38, -0.26)).mul(-3.8).exp();
-  const folds = noise(skyRay.xz.mul(3.7).add(ripple.mul(0.62)));
-  const caustic = folds.abs().mul(-12).exp();
-  const incoming = vec3(0.41, 0.72, 0.92)
-    .mul(lamp.mul(0.84).add(0.23).add(caustic.mul(0.11)))
-    .add(sky(skyRay).mul(0.018));
-  const light = mix(reflection, incoming, window);
-  const { tissue } = culturePigment(sim, p, s);
-  const density = smoothstep(0.24, 5, s.age);
-  const h = (x, y) => texture(sim.surface, p.add(vec2(x, y))).level(0).x;
-  const relief = vec3(
-    h(-0.002, 0).sub(h(0.002, 0)),
-    0.026,
-    h(0, -0.002).sub(h(0, 0.002))
-  ).normalize();
-  const side = relief.dot(vec3(-0.62, 0.52, 0.58)).saturate();
-  const grain = noise(p.mul(690)).mul(0.23);
-  const body = tissue
-    .mul(side.mul(1.27).add(0.47).add(grain))
-    .mul(light.mul(0.28).add(0.81));
-  const fringe = medium.y.mul(density.oneMinus()).mul(0.19);
-  const surface = mix(
-    mix(light, vec3(0.96, 0.83, 0.57), fringe),
-    body,
-    density
-  );
-  const distance = positionWorld.distance(cameraPosition);
-  const tint = sim.u.tint
-    .max(vec3(0.005))
-    .log()
-    .mul(distance.mul(sim.u.extinction).mul(0.91))
-    .exp();
-  const haze = distance.mul(-0.51).mul(sim.u.scatter).exp();
-  const bubbles = air(hit, 79)
-    .add(air(hit, 39))
-    .add(air(hit.add(ripple.mul(0.002)), 211).mul(0.43));
-  const lit = mix(
-    sim.u.tint.mul(0.15),
-    surface.mul(mix(tint, vec3(1), density.mul(0.78).max(window.mul(0.68)))),
-    haze
-  );
-  m.colorNode = slime(sim, p, lit)
-    .mul(mix(vec3(1), tint, s.vein.mul(0.33)))
-    .add(color('#ffedcf').mul(bubbles).mul(0.36));
+  const dir = positionWorld.sub(cameraPosition).normalize();
+  m.colorNode = overheadAir(dir);
   return m;
 }
 
-function threads(sim) {
+function createMyceliumLayersMaterial(sim, layers) {
   const m = new MeshBasicNodeMaterial({
     side: BackSide,
     transparent: true,
     depthWrite: false,
   });
   const p = uv();
-  const fiber = texture(sim.threads, p).level(0);
-  const near = texture(sim.immersion, p).level(0);
-  m.positionNode = vec3(
-    positionLocal.xy,
-    near.w.mul(0.2).sub(0.012).sub(fiber.z.add(fiber.w).mul(0.009))
-  );
-  m.colorNode = mix(vec3(1, 0.85, 0.56), vec3(0.6, 0.38, 0.16), fiber.y);
-  m.opacityNode = fiber.x
-    .add(fiber.y)
-    .mul(0.76)
-    .mul(near.x.mul(0.74).oneMinus());
+  const level = float(instanceIndex).div(Math.max(1, layers - 1));
+  const warp = vec2(
+    noise(p.mul(22).add(level.mul(3.1))),
+    noise(p.mul(22).add(vec2(7.4, level.mul(3.1))))
+  ).mul(level.mul(0.0022));
+  const q = p.add(warp).clamp(vec2(0.002), vec2(0.998));
+  const fiber = texture(sim.threads, q).level(0);
+  const fluid = cubicField(sim.immersion, q, 256);
+  const flatAgar = fluid.w.sub(fluid.x.mul(0.043)).sub(fluid.y.mul(0.012));
+  const depthDrop = level
+    .pow(1.2)
+    .mul(0.018)
+    .add(0.009)
+    .add(fluid.x.mul(0.022))
+    .add(fiber.z.add(fiber.w).mul(0.005));
+
+  m.positionNode = vec3(positionLocal.xy, flatAgar.sub(depthDrop));
+  m.maskNode = p.distance(vec2(0.5)).lessThan(0.495);
+
+  const dist = positionWorld.distance(cameraPosition);
+  const baseCol = mix(vec3(0.98, 0.89, 0.68), vec3(0.76, 0.56, 0.34), fiber.y);
+  const sunlit = fluid.y.mul(-1.15).exp().mul(0.65).add(0.38);
+  const fade = varying(level).mul(0.72).oneMinus();
+  m.colorNode = agarScatter(sim, dist, baseCol.mul(sunlit));
+  const density = fiber.x.add(fiber.y);
+  m.opacityNode = density
+    .mul(fade)
+    .mul(fluid.x.mul(0.62).oneMinus())
+    .mul(0.55)
+    .clamp(0, 0.82);
   return m;
 }
 
-function Filaments({ sim }) {
-  const mesh = useMemo(() => threads(sim), [sim]);
-  useResource(mesh);
-  return (
-    <mesh rotation-x={-Math.PI / 2} material={mesh}>
-      <planeGeometry args={[6, 6, 256, 256]} />
-    </mesh>
-  );
-}
-const ThreadLayer = memo(Filaments);
-function Submerged({ sim }) {
-  const surface = useMemo(() => ceiling(sim), [sim]);
+function createBubblesMaterial(sim) {
+  const m = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+  });
+  const rand = (k) => hash(instanceIndex.add(k));
+  const stratum = rand(37);
+  const isInterface = stratum.lessThan(0.38);
+  const isNear = stratum.greaterThan(0.78);
 
-  const dust = useMemo(() => {
+  const angle = rand(149).mul(6.283185);
+  const rad = rand(283).sqrt().mul(isNear.select(0.34, 0.465));
+  const p = vec2(0.5).add(vec2(angle.cos(), angle.sin()).mul(rad));
+  const fluid = cubicField(sim.immersion, p, 256);
+
+  const rInterface = rand(419).pow(2.8).mul(0.017).add(0.0038);
+  const rMid = rand(563).pow(3.6).mul(0.012).add(0.0022);
+  const rNear = rand(701).pow(2.4).mul(0.0045).add(0.0014);
+  const radius = isInterface.select(rInterface, isNear.select(rNear, rMid));
+
+  const yMid = rand(829).pow(1.3).mul(-1.2).sub(0.05);
+  const yNear = rand(977).mul(-0.9).sub(0.32);
+  const flatInterface = fluid.w
+    .sub(fluid.x.mul(0.043))
+    .sub(fluid.y.mul(0.012))
+    .sub(fluid.x.mul(0.022));
+  const yPos = isInterface.select(
+    flatInterface.sub(radius.mul(0.78)).sub(0.007),
+    isNear.select(yNear, yMid)
+  );
+
+  const driftY = sim.u.clock
+    .mul(rand(1117).mul(0.006).add(0.002))
+    .add(rand(1289).mul(6.28))
+    .sin()
+    .mul(isInterface.select(0, 0.01));
+
+  const squash = isInterface.select(vec3(1.12, 0.68, 1.12), vec3(1));
+  const worldXY = p.sub(0.5).mul(6);
+  m.positionNode = positionLocal
+    .mul(squash)
+    .mul(radius)
+    .add(vec3(worldXY.x, yPos.add(driftY), worldXY.y.negate()));
+
+  const facing = normalView.dot(positionViewDirection).abs().clamp(0, 1);
+  const fresnel = facing.oneMinus().pow(2.6);
+  const catchlight = smoothstep(
+    0.87,
+    0.988,
+    normalView.dot(vec3(-0.34, 0.72, 0.6))
+  );
+  const lowerCaustic = smoothstep(
+    0.68,
+    0.94,
+    normalView.dot(vec3(0.22, -0.78, 0.58))
+  );
+  const dist = positionWorld.distance(cameraPosition);
+  const shade = fluid.y.mul(-0.85).exp().mul(0.65).add(0.35);
+
+  const bodyCol = mix(
+    sim.u.tint.mul(vec3(0.18, 0.1, 0.04)),
+    vec3(1.18, 0.96, 0.7),
+    fresnel.mul(0.58)
+  )
+    .add(vec3(1.65, 1.56, 1.42).mul(catchlight).mul(1.35))
+    .add(vec3(1.15, 0.78, 0.36).mul(lowerCaustic).mul(0.42))
+    .mul(shade);
+
+  m.colorNode = agarScatter(sim, dist, bodyCol);
+  m.opacityNode = fresnel
+    .mul(0.62)
+    .add(catchlight.mul(0.88))
+    .add(isNear.select(0.2, 0.1))
+    .clamp(0, 0.9);
+  return m;
+}
+
+function MyceliumStrata({ sim }) {
+  const layers = isMobileDevice() ? 3 : 5;
+  const geo = useMemo(() => {
+    const grid = new PlaneGeometry(6, 6, 192, 192);
     const g = new InstancedBufferGeometry();
-    const shape = new OctahedronGeometry(1, 1);
-    g.setAttribute('position', shape.attributes.position);
-    g.instanceCount = 380;
+    g.index = grid.index;
+    g.attributes = grid.attributes;
+    g.instanceCount = layers;
     return g;
-  }, []);
-  const mat = useMemo(() => {
-    const m = new MeshBasicNodeMaterial({
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.48,
-    });
-    const rand = (k) => hash(instanceIndex.add(k));
-    const h = rand(390).mul(0.185).sub(0.2);
-    const r = rand(102).pow(5).mul(0.0018).add(0.00034);
-    m.positionNode = positionLocal
-      .mul(r)
-      .add(vec3(rand(13).sub(0.5), h, rand(89).sub(1.67)));
-    m.colorNode = varying(
-      vec3(1, 0.76, 0.47).mul(rand(54).pow(3).mul(2).add(0.09))
-    );
-    return m;
-  }, []);
-  useResource(surface);
-  useResource(dust);
+  }, [layers]);
+  const mat = useMemo(
+    () => createMyceliumLayersMaterial(sim, layers),
+    [sim, layers]
+  );
+  useResource(geo);
   useResource(mat);
   return (
+    <mesh
+      rotation-x={-Math.PI / 2}
+      geometry={geo}
+      material={mat}
+      renderOrder={2}
+    />
+  );
+}
+const MyceliumLayer = memo(MyceliumStrata);
+
+function Submerged({ sim }) {
+  const skyMat = useMemo(() => createSkyMaterial(), []);
+
+  const bubbleGeo = useMemo(() => {
+    const sphere = new SphereGeometry(1, 12, 8);
+    const g = new InstancedBufferGeometry();
+    g.index = sphere.index;
+    g.attributes = sphere.attributes;
+    g.instanceCount = isMobileDevice() ? 650 : 1800;
+    return g;
+  }, []);
+  const bubbleMat = useMemo(() => createBubblesMaterial(sim), [sim]);
+
+  useResource(skyMat);
+  useResource(bubbleGeo);
+  useResource(bubbleMat);
+
+  return (
     <>
-      <mesh rotation-x={-Math.PI / 2} material={surface}>
-        <planeGeometry args={[6, 6, 256, 256]} />
+      <mesh position-y={-0.08} material={skyMat} frustumCulled={false}>
+        <sphereGeometry
+          args={[32, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.54]}
+        />
       </mesh>
-      {sim.threads && <ThreadLayer sim={sim} />}
-      <mesh geometry={dust} material={mat} frustumCulled={false} />
+      {sim.threads && <MyceliumLayer sim={sim} />}
+      <mesh
+        geometry={bubbleGeo}
+        material={bubbleMat}
+        frustumCulled={false}
+        renderOrder={3}
+      />
     </>
   );
 }

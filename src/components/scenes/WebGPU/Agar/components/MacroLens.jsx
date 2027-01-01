@@ -6,28 +6,26 @@ import {
   Fn,
   Loop,
   float,
+  getViewPosition,
+  mix,
   pass,
   perspectiveDepthToViewZ,
   screenSize,
   smoothstep,
+  texture,
   uniform,
   uv,
   vec2,
   vec3,
   vec4,
 } from 'three/tsl';
-import {
-  PerspectiveCamera,
-  RenderPipeline,
-  Vector2,
-  Vector3,
-} from 'three/webgpu';
+import { Matrix4, RenderPipeline, Vector2, Vector3 } from 'three/webgpu';
 
 import isMobileDevice from '@utils/isMobileDevice';
 
 import useResource from '../hooks/useResource';
 
-function lens(gl, scene, camera) {
+function lens(gl, scene, camera, sim, under) {
   const image = pass(scene, camera);
   const rgb = image.getTextureNode('output');
   const depth = image.getTextureNode('depth');
@@ -36,7 +34,12 @@ function lens(gl, scene, camera) {
   const focus = uniform(1);
   const aperture = uniform(1);
   const breath = uniform(1);
+  const camPos = uniform(new Vector3());
+  const camWorld = uniform(new Matrix4());
+  const invProj = uniform(new Matrix4());
+  const lightDir = uniform(new Vector3(-0.48, 0.78, -0.38));
   const samples = isMobileDevice() ? 9 : 19;
+  const marchSteps = isMobileDevice() ? 6 : 10;
   const pipeline = new RenderPipeline(gl);
   pipeline.outputNode = Fn(() => {
     const p = uv().sub(0.5).mul(breath).add(0.5);
@@ -64,10 +67,58 @@ function lens(gl, scene, camera) {
       sum.addAssign(col.mul(w));
       weight.addAssign(w);
     });
-    return vec4(
-      sum.div(weight).mul(p.sub(0.5).dot(p.sub(0.5)).mul(0.42).oneMinus()),
-      1
-    );
+    const out = sum.div(weight).toVar();
+    if (under && sim.immersion) {
+      const dRaw = depth.sample(p).r;
+      const viewPos = getViewPosition(p, dRaw, invProj);
+      const worldHit = camWorld.mul(vec4(viewPos, 1)).xyz;
+      const rayVec = worldHit.sub(camPos);
+      const hitDist = rayVec.length().min(5.2);
+      const rayDir = rayVec.normalize();
+      const tSurf = camPos.y.negate().div(rayDir.y.max(0.001));
+      const marchDist = rayDir.y
+        .greaterThan(0.001)
+        .select(hitDist.min(tSurf), hitDist)
+        .min(3.8);
+      const ds = marchDist.div(marchSteps);
+      const jitter = p.dot(vec2(127.1, 311.7)).sin().mul(43758.5453).fract();
+      const shafts = float(0).toVar();
+      Loop(marchSteps, ({ i }) => {
+        const t = float(i).add(jitter).div(marchSteps).mul(marchDist);
+        const pos = camPos.add(rayDir.mul(t));
+        const upT = pos.y.negate().div(lightDir.y.max(0.25));
+        const hitXZ = pos.xz.add(lightDir.xz.mul(upT));
+        const surfUV = vec2(
+          hitXZ.x.div(6).add(0.5),
+          hitXZ.y.negate().div(6).add(0.5)
+        );
+        const insideDish = smoothstep(0.505, 0.455, surfUV.distance(vec2(0.5)));
+        const colony = texture(
+          sim.immersion,
+          surfUV.clamp(vec2(0.005), vec2(0.995))
+        ).level(0).y;
+        const sun = colony.mul(-3.1).exp().mul(insideDish);
+        const nearTop = pos.y.mul(1.55).exp();
+        const atten = t.mul(-0.34).mul(sim.u.extinction).exp();
+        shafts.addAssign(sun.mul(nearTop).mul(atten).mul(ds));
+      });
+      const cosL = rayDir.dot(lightDir).clamp(-1, 1);
+      const phase = cosL.mul(0.5).add(0.5).pow(2.4).mul(0.8).add(0.25);
+      const beamColor = mix(
+        sim.u.tint.mul(vec3(1.55, 1.05, 0.52)),
+        vec3(1.25, 0.96, 0.56),
+        0.52
+      );
+      out.addAssign(
+        beamColor.mul(shafts).mul(phase).mul(sim.u.scatter).mul(0.28)
+      );
+    }
+    const vignette = p
+      .sub(0.5)
+      .dot(p.sub(0.5))
+      .mul(under ? 0.52 : 0.42)
+      .oneMinus();
+    return vec4(out.mul(vignette), 1);
   })();
   return {
     pipeline,
@@ -76,6 +127,10 @@ function lens(gl, scene, camera) {
     focus,
     aperture,
     breath,
+    camPos,
+    camWorld,
+    invProj,
+    lightDir,
     dispose() {
       pipeline.dispose();
       image.dispose();
@@ -83,32 +138,15 @@ function lens(gl, scene, camera) {
   };
 }
 function MacroLens({ sim, under, config, focusAt }) {
-  const orbit = useThree((s) => s.camera);
-  const size = useThree((s) => s.size);
-  const angled = config.film === 'Submerged angled';
-  const camera = useMemo(() => {
-    if (!under) return orbit;
-    const eye = new PerspectiveCamera(125, 1, 0.004, 10);
-    eye.up.set(0, 0, -1);
-    eye.position.set(angled ? 0.107 : 0, -0.248, -1.17);
-    eye.lookAt(0, 0, -1.17);
-    return eye;
-  }, [orbit, under, angled]);
+  const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const rig = useMemo(() => lens(gl, scene, camera), [gl, scene, camera]);
+  const rig = useMemo(
+    () => lens(gl, scene, camera, sim, under),
+    [gl, scene, camera, sim, under]
+  );
   useResource(rig);
   const target = useMemo(() => new Vector3(), []);
-  useLayoutEffect(() => {
-    if (under && size.height) {
-      camera.aspect = size.width / size.height;
-      // Keep the far edge of the angled frustum inside the gel on wide screens.
-      camera.fov = angled
-        ? (360 / Math.PI) * Math.atan(Math.min(1.4, 1.72 / camera.aspect))
-        : 125;
-      camera.updateProjectionMatrix();
-    }
-  }, [camera, under, angled, size.width, size.height]);
   const pick = useRef(null);
   useLayoutEffect(() => {
     pick.current = null;
@@ -129,20 +167,40 @@ function MacroLens({ sim, under, config, focusAt }) {
   }, [gl, camera, focusAt, under, config.postDofFocusMode]);
   useFrame((_, delta) => {
     const t = sim.u.clock.value;
-    const pull = under ? 0 : Math.tanh(1.6 * Math.sin(t * 0.42)) * config.pull;
+    const pull = Math.tanh(1.6 * Math.sin(t * 0.42)) * config.pull;
     camera.updateMatrixWorld();
-    if (pick.current) target.copy(pick.current);
-    else target.set(0, 0.22, 0);
+    if (pick.current) {
+      target.copy(pick.current);
+    } else if (under) {
+      const aimTarget = isMobileDevice()
+        ? config.orbitMobileTarget
+        : config.orbitDesktopTarget;
+      target.set(aimTarget?.x ?? 0, aimTarget?.y ?? 0.08, aimTarget?.z ?? 0);
+    } else {
+      target.set(0, 0.22, 0);
+    }
     target.applyMatrix4(camera.matrixWorldInverse);
     rig.near.value = camera.near;
     rig.far.value = camera.far;
-    const depth = under
-      ? Math.hypot(camera.position.x, 0.27)
-      : Math.max(0.1, -target.z);
+    if (under) {
+      rig.camPos.value.copy(camera.position);
+      rig.camWorld.value.copy(camera.matrixWorld);
+      rig.invProj.value.copy(camera.projectionMatrixInverse);
+      const elev = ((config.lightKeyElevation ?? 32) * Math.PI) / 180;
+      const az = ((config.lightKeyAzimuth ?? -55) * Math.PI) / 180;
+      rig.lightDir.value
+        .set(
+          Math.sin(az) * Math.cos(elev),
+          Math.max(0.35, Math.sin(elev)),
+          Math.cos(az) * Math.cos(elev)
+        )
+        .normalize();
+    }
+    const depth = Math.max(0.15, -target.z);
     const desired =
       config.postDofFocusMode === 'manual'
         ? config.postDofFocusDistance
-        : depth + pull * 0.64;
+        : depth + pull * (under ? 0.32 : 0.64);
     const smoothing = config.postDofFocusSmoothing;
     rig.focus.value +=
       (desired - rig.focus.value) *
@@ -150,7 +208,7 @@ function MacroLens({ sim, under, config, focusAt }) {
     rig.aperture.value =
       config.postEnabled && config.postDofEnabled
         ? ((config.postDofBokehScale * depth) / config.postDofFocalLength) *
-          (under ? 2.1 : 1.24)
+          (under ? 1.15 : 1.24)
         : 0;
     rig.breath.value = 1 + pull * 0.009;
     rig.pipeline.render();

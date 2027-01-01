@@ -1,10 +1,14 @@
+import { SQUARES_H } from '@utils/argylePattern';
+
 import {
   MARK_FIT,
   fbm2d,
+  rasterizeArgyle,
   rasterizeMarkLayers,
   rasterizeTurboFlex,
 } from './rasterize';
 import { sampleOrderedStrokePoints } from './strokePlayer';
+import { rasterizeMessage } from './textMask';
 
 // Species channel indices matching Agar's mass vec4 + Physarum bed.w:
 //   0 = Velvet Penicillium (sage/cream velvet, white when young)
@@ -20,21 +24,53 @@ export const SPECIES = {
   PHYSARUM: 4,
 };
 
+export const MESSAGE_SPECIES_OPTIONS = [
+  'Velvet Penicillium',
+  'Pleated Biofilm',
+  'Black Aspergillus',
+  'Crimson Yeast',
+  'Mixed',
+];
+
+const MESSAGE_SPECIES_INDEX = {
+  'Velvet Penicillium': SPECIES.PENICILLIUM,
+  'Pleated Biofilm': SPECIES.BIOFILM,
+  'Black Aspergillus': SPECIES.ASPERGILLUS,
+  'Crimson Yeast': SPECIES.YEAST,
+};
+
+export const MESSAGE_LAYOUT_IDS = [
+  'message-grown',
+  'message-grow',
+  'message-scraped',
+];
+
+const MESSAGE_SET = new Set(MESSAGE_LAYOUT_IDS);
+
+export function isMessageLayout(layout) {
+  return MESSAGE_SET.has(layout);
+}
+
 export const PATTERN_LAYOUT_IDS = [
   'bret-inner',
   'reversal-inner',
   'bret-dual',
   'reversal-dual',
   'turboflex',
+  'argyle-inner',
+  'argyle-dual',
   'bret-grow',
   'reversal-grow',
   'turboflex-grow',
+  'argyle-grow',
   'bret-scraped',
   'reversal-scraped',
+  'argyle-scraped',
   'bret-scrape-live',
   'reversal-scrape-live',
   'bret-streak-live',
   'reversal-streak-live',
+  ...MESSAGE_LAYOUT_IDS,
 ];
 
 const PATTERN_SET = new Set(PATTERN_LAYOUT_IDS);
@@ -455,8 +491,275 @@ function fillStreakCanvas(bed, n, logoId, seed) {
   }
 }
 
+// Carve a crisp scraped argyle trench into an existing lush lawn.
+function carveArgyleScrape(mass, bed, signal, n, seed) {
+  const { unionSdf } = rasterizeArgyle(n);
+  for (let y = 0; y < n; y += 1) {
+    const v = (y + 0.5) / n;
+    for (let x = 0; x < n; x += 1) {
+      const u = (x + 0.5) / n;
+      const px = y * n + x;
+      const idx = px * 4;
+      const jitter = (fbm2d(u * 2.6, v * 2.6, seed + 109) - 0.5) * 0.005;
+      const d = unionSdf[px] + jitter;
+      const cut = smoothstep(-0.004, 0.004, d);
+      if (cut > 0.001) {
+        const keep = 1 - smoothstep(0, 0.52, cut);
+        mass[idx] *= keep;
+        mass[idx + 1] *= keep;
+        mass[idx + 2] *= keep;
+        mass[idx + 3] *= keep;
+        signal[idx] *= 1 - cut;
+        signal[idx + 1] *= 1 - cut;
+        signal[idx + 2] *= 1 - cut;
+        signal[idx + 3] *= 1 - cut;
+        bed[idx + 1] = Math.max(bed[idx + 1], cut);
+      }
+    }
+  }
+}
+
+// Grown Argyle mark: either single-species Velvet Penicillium with subtle
+// top/base diamond layering, or dual-species authentic Argyle (7 Crimson Yeast
+// red diamonds on layer 'b' + 4 Black Aspergillus black diamonds on layer 't').
+function fillGrownArgyle(mass, bed, signal, n, dual, seed) {
+  const { baseSdf, topSdf, unionSdf } = rasterizeArgyle(n);
+  const topSpecies = dual ? SPECIES.ASPERGILLUS : SPECIES.PENICILLIUM;
+  const baseSpecies = dual ? SPECIES.YEAST : SPECIES.PENICILLIUM;
+
+  for (let y = 0; y < n; y += 1) {
+    const v = (y + 0.5) / n;
+    for (let x = 0; x < n; x += 1) {
+      const u = (x + 0.5) / n;
+      const px = y * n + x;
+      const idx = px * 4;
+      const rim = dishFalloff(u, v);
+      const edgeNoise = (fbm2d(u * 2.6, v * 2.6, seed + 17) - 0.5) * 0.0065;
+      const dTop = topSdf[px] + edgeNoise;
+      const dBase = baseSdf[px] + edgeNoise;
+      const dUnion = unionSdf[px] + edgeNoise;
+
+      let nutrient = 0.05;
+      if (dual) {
+        if (dTop > 0) {
+          const mound = clamp(dTop * 2150, 4, 96) * rim;
+          mass[idx + topSpecies] = mound;
+          signal[idx + topSpecies] = Math.min(1, mound * 0.12);
+          nutrient = Math.max(0.35, 0.88 - mound * 0.004);
+        } else if (dBase > 0) {
+          // Biological zone-of-inhibition cleft where black top diamonds overlap red base diamonds.
+          const cleft = smoothstep(-0.005, -0.0008, dTop);
+          const outerDepth = Math.min(dBase, -dTop - 0.001);
+          if (outerDepth > 0) {
+            const mound =
+              clamp(outerDepth * 1950, 3, 74) * (1 - cleft * 0.85) * rim;
+            mass[idx + baseSpecies] = mound;
+            signal[idx + baseSpecies] = Math.min(1, mound * 0.12);
+            nutrient = Math.max(0.35, 0.88 - mound * 0.004);
+          }
+        }
+      } else if (dUnion > 0) {
+        // Subtle ridge seam where the 4 top diamonds cross the 7 base diamonds.
+        const seam =
+          dBase > 0 ? smoothstep(0.0045, 0, Math.abs(dTop)) * 0.28 : 0;
+        const boost = dTop > 0 ? 1.12 : 0.88;
+        const mound = clamp(dUnion * 2050, 3, 92) * boost * (1 - seam) * rim;
+        mass[idx + topSpecies] = mound;
+        signal[idx + topSpecies] = Math.min(1, mound * 0.12);
+        nutrient = Math.max(0.35, 0.88 - mound * 0.004);
+      }
+      bed[idx] = nutrient;
+    }
+  }
+}
+
+// Timelapse inoculation into the dual red & black Argyle mark:
+// nutrient-patterned diamond lattice + spore nuclei at each of the 11 diamond
+// centers (plus organic corner droplets) blooming out into the full mark.
+function fillTimelapseArgyle(mass, bed, signal, n, seed) {
+  const { baseSdf, topSdf, unionSdf } = rasterizeArgyle(n);
+  const fit = MARK_FIT.argyle;
+  const span = 4 * Math.SQRT2;
+
+  for (let y = 0; y < n; y += 1) {
+    const v = (y + 0.5) / n;
+    for (let x = 0; x < n; x += 1) {
+      const u = (x + 0.5) / n;
+      const px = y * n + x;
+      const idx = px * 4;
+      const jitter = (fbm2d(u * 2.5, v * 2.5, seed + 23) - 0.5) * 0.006;
+      const inside = smoothstep(-0.005, 0.005, unionSdf[px] + jitter);
+      bed[idx] = 0.02 + inside * 1.12;
+    }
+  }
+
+  // Seed each of the 11 diamonds at its center (staggered slightly by order i).
+  SQUARES_H.forEach(({ sx, sy, layer, i }) => {
+    const cu = fit.ox + ((sx - sy) / Math.SQRT2 / span) * fit.scale;
+    const cv = fit.oy - ((sx + sy) / Math.SQRT2 / span) * fit.scale;
+    const sp = layer === 't' ? SPECIES.ASPERGILLUS : SPECIES.YEAST;
+    const dotR = layer === 't' ? 0.015 : 0.018;
+    const headStart = (layer === 't' ? 4.2 : 5.4) + (1 - i / 11) * 1.8;
+    const x0 = Math.max(0, Math.floor((cu - dotR) * n));
+    const x1 = Math.min(n - 1, Math.ceil((cu + dotR) * n));
+    const y0 = Math.max(0, Math.floor((cv - dotR) * n));
+    const y1 = Math.min(n - 1, Math.ceil((cv + dotR) * n));
+    for (let y = y0; y <= y1; y += 1) {
+      const v = (y + 0.5) / n;
+      for (let x = x0; x <= x1; x += 1) {
+        const u = (x + 0.5) / n;
+        const dist = Math.hypot(u - cu, v - cv);
+        if (dist < dotR) {
+          const px = y * n + x;
+          const idx = px * 4;
+          const age = (1 - dist / dotR) * headStart;
+          if (age > mass[idx + sp]) {
+            mass[idx + sp] = age;
+            signal[idx + sp] = Math.min(1, age * 0.12);
+          }
+        }
+      }
+    }
+  });
+
+  // Add subtle secondary droplets inside each diamond so corners fill smoothly.
+  for (let y = 0; y < n; y += 1) {
+    const v = (y + 0.5) / n;
+    for (let x = 0; x < n; x += 1) {
+      const u = (x + 0.5) / n;
+      const px = y * n + x;
+      const idx = px * 4;
+      if (topSdf[px] > 0.008) {
+        const drop = organicDroplet(u, v, 32, 0.22, seed + 41);
+        if (drop > 0.18) {
+          const age = drop * 2.8;
+          if (age > mass[idx + SPECIES.ASPERGILLUS]) {
+            mass[idx + SPECIES.ASPERGILLUS] = age;
+            signal[idx + SPECIES.ASPERGILLUS] = 0.12;
+          }
+        }
+      } else if (baseSdf[px] > 0.008 && topSdf[px] < -0.006) {
+        const drop = organicDroplet(u, v, 30, 0.24, seed + 79);
+        if (drop > 0.16) {
+          const age = drop * 3.8;
+          if (age > mass[idx + SPECIES.YEAST]) {
+            mass[idx + SPECIES.YEAST] = age;
+            signal[idx + SPECIES.YEAST] = 0.12;
+          }
+        }
+      }
+    }
+  }
+}
+
+function pickMessageSpecies(u, v, messageSpecies, seed) {
+  const fixed = MESSAGE_SPECIES_INDEX[messageSpecies];
+  if (fixed !== undefined) return fixed;
+  const band = Math.floor(
+    (u * 5.2 + v * 2.1 + (fbm2d(u * 1.4, v * 1.4, seed + 59) - 0.5) * 0.85) * 1
+  );
+  return ((band % 4) + 4) % 4;
+}
+
+function fillMessageGrown(mass, bed, signal, n, message, messageSpecies, seed) {
+  const { sdf } = rasterizeMessage(message, n);
+  for (let y = 0; y < n; y += 1) {
+    const v = (y + 0.5) / n;
+    for (let x = 0; x < n; x += 1) {
+      const u = (x + 0.5) / n;
+      const px = y * n + x;
+      const idx = px * 4;
+      const rim = dishFalloff(u, v);
+      const edgeNoise = (fbm2d(u * 2.8, v * 2.8, seed + 31) - 0.5) * 0.0055;
+      const d = sdf[px] + edgeNoise;
+      if (d > 0 && rim > 0.001) {
+        const sp = pickMessageSpecies(u, v, messageSpecies, seed);
+        const mound = clamp(d * 2200, 4, 92) * rim;
+        mass[idx + sp] = mound;
+        signal[idx + sp] = Math.min(1, mound * 0.12);
+        bed[idx] = Math.max(0.35, 0.88 - mound * 0.004);
+      } else {
+        bed[idx] = 0.04;
+      }
+    }
+  }
+}
+
+function fillMessageTimelapse(
+  mass,
+  bed,
+  signal,
+  n,
+  message,
+  messageSpecies,
+  seed
+) {
+  const { sdf } = rasterizeMessage(message, n);
+  for (let y = 0; y < n; y += 1) {
+    const v = (y + 0.5) / n;
+    for (let x = 0; x < n; x += 1) {
+      const u = (x + 0.5) / n;
+      const px = y * n + x;
+      const idx = px * 4;
+      const rim = dishFalloff(u, v);
+      const jitter = (fbm2d(u * 2.6, v * 2.6, seed + 43) - 0.5) * 0.005;
+      const d = sdf[px] + jitter;
+      const inside = smoothstep(-0.004, 0.004, d) * rim;
+      bed[idx] = 0.02 + inside * 1.12;
+      if (sdf[px] > 0.001 && rim > 0.01) {
+        const drop = organicDroplet(u, v, 32, 0.28, seed + 67);
+        if (drop > 0.14) {
+          const sp = pickMessageSpecies(u, v, messageSpecies, seed);
+          // Slight left-to-right head start so the message blooms in reading order.
+          const readingWave = 2.6 + (1 - clamp((u - 0.1) / 0.8, 0, 1)) * 2.8;
+          const age = drop * readingWave * rim;
+          mass[idx + sp] = age;
+          signal[idx + sp] = Math.min(1, age * 0.12);
+        }
+      }
+    }
+  }
+}
+
+function carveMessageScrape(mass, bed, signal, n, message, seed) {
+  const { sdf } = rasterizeMessage(message, n);
+  for (let y = 0; y < n; y += 1) {
+    const v = (y + 0.5) / n;
+    for (let x = 0; x < n; x += 1) {
+      const u = (x + 0.5) / n;
+      const px = y * n + x;
+      const idx = px * 4;
+      const jitter = (fbm2d(u * 2.8, v * 2.8, seed + 113) - 0.5) * 0.004;
+      // Slightly widen scraped strokes so glowing amber trenches read cleanly
+      // even through tall surrounding velvet hyphae.
+      const d = sdf[px] + 0.006 + jitter;
+      const cut = smoothstep(-0.0035, 0.0035, d);
+      if (cut > 0.001) {
+        const keep = 1 - smoothstep(0, 0.52, cut);
+        mass[idx] *= keep;
+        mass[idx + 1] *= keep;
+        mass[idx + 2] *= keep;
+        mass[idx + 3] *= keep;
+        signal[idx] *= 1 - cut;
+        signal[idx + 1] *= 1 - cut;
+        signal[idx + 2] *= 1 - cut;
+        signal[idx + 3] *= 1 - cut;
+        bed[idx + 1] = Math.max(bed[idx + 1], cut);
+      }
+    }
+  }
+}
+
 // Synthesize the initial (mass, bed, signal) Float32 RGBA planes for any logo layout.
-export function buildPatternField(layout, { n = 512, seed = 184 } = {}) {
+export function buildPatternField(
+  layout,
+  {
+    n = 512,
+    seed = 184,
+    message = '',
+    messageSpecies = 'Velvet Penicillium',
+  } = {}
+) {
   const mass = new Float32Array(n * n * 4);
   const bed = new Float32Array(n * n * 4);
   const signal = new Float32Array(n * n * 4);
@@ -480,6 +783,12 @@ export function buildPatternField(layout, { n = 512, seed = 184 } = {}) {
       physarumOrigins = fillTurboFlex(mass, bed, signal, n, seed, false);
       enableSlime = true;
       break;
+    case 'argyle-inner':
+      fillGrownArgyle(mass, bed, signal, n, false, seed);
+      break;
+    case 'argyle-dual':
+      fillGrownArgyle(mass, bed, signal, n, true, seed);
+      break;
     case 'bret-grow':
       fillTimelapseMark(mass, bed, signal, n, 'bret', true, seed);
       break;
@@ -490,6 +799,9 @@ export function buildPatternField(layout, { n = 512, seed = 184 } = {}) {
       physarumOrigins = fillTurboFlex(mass, bed, signal, n, seed, true);
       enableSlime = true;
       break;
+    case 'argyle-grow':
+      fillTimelapseArgyle(mass, bed, signal, n, seed);
+      break;
     case 'bret-scraped':
       fillLushLawn(mass, bed, signal, n, seed);
       carveLogoScrape(mass, bed, signal, n, 'bret', seed);
@@ -497,6 +809,10 @@ export function buildPatternField(layout, { n = 512, seed = 184 } = {}) {
     case 'reversal-scraped':
       fillLushLawn(mass, bed, signal, n, seed);
       carveLogoScrape(mass, bed, signal, n, 'reversal', seed);
+      break;
+    case 'argyle-scraped':
+      fillLushLawn(mass, bed, signal, n, seed);
+      carveArgyleScrape(mass, bed, signal, n, seed);
       break;
     case 'bret-scrape-live':
     case 'reversal-scrape-live':
@@ -507,6 +823,16 @@ export function buildPatternField(layout, { n = 512, seed = 184 } = {}) {
       break;
     case 'reversal-streak-live':
       fillStreakCanvas(bed, n, 'reversal', seed);
+      break;
+    case 'message-grown':
+      fillMessageGrown(mass, bed, signal, n, message, messageSpecies, seed);
+      break;
+    case 'message-grow':
+      fillMessageTimelapse(mass, bed, signal, n, message, messageSpecies, seed);
+      break;
+    case 'message-scraped':
+      fillLushLawn(mass, bed, signal, n, seed);
+      carveMessageScrape(mass, bed, signal, n, message, seed);
       break;
     default:
       throw new Error(`Unsupported agar pattern layout: ${layout}`);

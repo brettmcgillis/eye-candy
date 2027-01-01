@@ -51,8 +51,17 @@ export const AGAR_LOGO_PRESET_SPECS = {
     fuzz: 1.35,
     dew: 1.35,
   },
+  'Argyle Culture': {
+    ...MACRO_TILT_SHOT,
+    layout: 'argyle-inner',
+    seed: 311,
+    gel: '#944018',
+    speed: 0.25,
+    fuzz: 1.35,
+    dew: 1.35,
+  },
 
-  // 2. Multi-culture grown inner + outer shapes (Aspergillus inner + Crimson Yeast outer)
+  // 2. Multi-culture grown inner + outer shapes (Aspergillus + Crimson Yeast)
   'Bret Dual Culture': {
     ...OVERHEAD_SHOT,
     layout: 'bret-dual',
@@ -68,6 +77,16 @@ export const AGAR_LOGO_PRESET_SPECS = {
     layout: 'reversal-dual',
     seed: 404,
     gel: '#8d3a15',
+    speed: 0.25,
+    fuzz: 1.4,
+    dew: 1.4,
+    inhibition: 1.25,
+  },
+  'Argyle Dual Culture': {
+    ...OVERHEAD_SHOT,
+    layout: 'argyle-dual',
+    seed: 419,
+    gel: '#9a4316',
     speed: 0.25,
     fuzz: 1.4,
     dew: 1.4,
@@ -121,8 +140,18 @@ export const AGAR_LOGO_PRESET_SPECS = {
     dew: 0.85,
     inhibition: 1.2,
   },
+  'Argyle Timelapse': {
+    ...OVERHEAD_SHOT,
+    layout: 'argyle-grow',
+    seed: 419,
+    gel: '#9a4316',
+    speed: 6,
+    fuzz: 1.35,
+    dew: 1.2,
+    inhibition: 1.2,
+  },
 
-  // 5. Pre-scraped in the shape of Bret & Reversal
+  // 5. Pre-scraped in the shape of Bret, Reversal & Argyle
   'Bret Scraped': {
     ...MACRO_TILT_SHOT,
     layout: 'bret-scraped',
@@ -136,6 +165,15 @@ export const AGAR_LOGO_PRESET_SPECS = {
     ...MACRO_TILT_SHOT,
     layout: 'reversal-scraped',
     seed: 97,
+    gel: '#a54a16',
+    speed: 0.25,
+    fuzz: 1.3,
+    dew: 1.3,
+  },
+  'Argyle Scraped': {
+    ...MACRO_TILT_SHOT,
+    layout: 'argyle-scraped',
+    seed: 107,
     gel: '#a54a16',
     speed: 0.25,
     fuzz: 1.3,
@@ -160,6 +198,42 @@ export const AGAR_LOGO_PRESET_SPECS = {
     speed: 0.5,
     fuzz: 1.3,
     dew: 1.25,
+  },
+
+  // 7. Custom message typography (grown, timelapse, scraped)
+  'Living Type': {
+    ...MACRO_TILT_SHOT,
+    layout: 'message-grown',
+    message: 'ALIVE',
+    messageSpecies: 'Velvet Penicillium',
+    seed: 241,
+    gel: '#984316',
+    speed: 0.25,
+    fuzz: 1.38,
+    dew: 1.35,
+  },
+  'Message Timelapse': {
+    ...OVERHEAD_SHOT,
+    layout: 'message-grow',
+    message: 'ALIVE',
+    messageSpecies: 'Mixed',
+    seed: 241,
+    gel: '#964116',
+    speed: 6,
+    fuzz: 1.35,
+    dew: 1.2,
+    inhibition: 1.15,
+  },
+  'Scraped Message': {
+    ...OVERHEAD_SHOT,
+    layout: 'message-scraped',
+    message: 'GROWING\nON YOU',
+    messageSpecies: 'Velvet Penicillium',
+    seed: 131,
+    gel: '#b25218',
+    speed: 0.25,
+    fuzz: 1.05,
+    dew: 1.2,
   },
 };
 

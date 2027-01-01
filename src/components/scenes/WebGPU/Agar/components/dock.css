@@ -6,6 +6,7 @@
   border-radius: 24px;
   background: rgb(19 17 22 / 84%);
   color: #fff6e7;
+  overflow: visible;
 }
 [data-agar-overlay-portal] button {
   cursor: pointer;
@@ -35,4 +36,79 @@
 [data-agar-overlay-portal] button:hover {
   filter: brightness(1.3);
   background-color: #ffffff26;
+}
+[data-agar-overlay-portal] .message-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(410px, 90vw);
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgb(19 17 22 / 94%);
+  border: 1px solid rgb(255 246 231 / 18%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 55%);
+  backdrop-filter: blur(10px);
+}
+[data-agar-overlay-portal] .message-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 246 231 / 22%);
+  background: rgb(255 246 231 / 8%);
+  color: #fff6e7;
+  font:
+    600 13px / 1.35 system-ui,
+    sans-serif;
+  resize: none;
+  user-select: text;
+  outline: none;
+}
+[data-agar-overlay-portal] .message-input:focus {
+  border-color: rgb(255 214 148 / 65%);
+}
+[data-agar-overlay-portal] .message-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-agar-overlay-portal] .message-modes {
+  display: flex;
+  gap: 4px;
+}
+[data-agar-overlay-portal] .message-swatches {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+[data-agar-overlay-portal] .message-chip,
+[data-agar-overlay-portal] .message-apply {
+  height: 26px;
+  min-width: auto;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 246 231 / 20%);
+  background: rgb(255 246 231 / 8%);
+  color: #fff6e7;
+  font:
+    600 11px / 1 system-ui,
+    sans-serif;
+}
+[data-agar-overlay-portal] .message-chip[aria-pressed='true'] {
+  background: rgb(255 214 148 / 24%);
+  border-color: rgb(255 214 148 / 65%);
+  outline: none;
+}
+[data-agar-overlay-portal] .message-apply {
+  margin-left: auto;
+  background: #c86424;
+  border-color: #e28645;
+  color: #fffaf2;
 }

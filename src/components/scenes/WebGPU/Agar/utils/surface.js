@@ -3,6 +3,7 @@ import {
   float,
   hash,
   mix,
+  modelViewMatrix,
   mx_noise_float as noise,
   normalViewGeometry,
   positionView,
@@ -13,8 +14,31 @@ import {
   vec4,
 } from 'three/tsl';
 
+// Four bilinear fetches reconstruct a separable cubic B-spline over 16 texels.
+export function cubicField(map, p, size) {
+  const cell = p.mul(size).sub(0.5);
+  const f = cell.fract();
+  const g = f.oneMinus();
+  const a = g.pow(3).div(6);
+  const b = f.mul(f).mul(f.mul(3).sub(6)).add(4).div(6);
+  const d = f.pow(3).div(6);
+  const left = a.add(b);
+  const right = left.oneMinus();
+  const base = cell.floor().add(0.5);
+  const lo = base.sub(a.div(left)).div(size);
+  const hi = base.add(1).add(d.div(right)).div(size);
+  const read = (x,y) => texture(map,vec2(x,y)).level(0);
+  return mix(mix(read(lo.x,lo.y),read(hi.x,lo.y),right.x),
+    mix(read(lo.x,hi.y),read(hi.x,hi.y),right.x),right.y);
+}
+
+export function surfaceNormalView(p, height) {
+  const point = modelViewMatrix.mul(vec4(p.sub(0.5).mul(6),height,1)).xyz;
+  return point.dFdx().cross(point.dFdy()).normalize();
+}
+
 export function sample(sim, p) {
-  const mass = texture(sim.mass, p).level(0);
+  const mass = sim.macro ? cubicField(sim.mass,p,sim.n) : texture(sim.mass, p).level(0);
   const bed = texture(sim.bed, p).level(0);
   const age = mass.dot(vec4(1));
   const mold = mass.x.add(mass.z);
@@ -26,7 +50,7 @@ export function sample(sim, p) {
   const radius = p.distance(vec2(0.5));
   const edge = smoothstep(0.484, 0.5, radius);
   const vein = smoothstep(0.035, 0.65, bed.w);
-  const details = sim.surface ? texture(sim.surface, p).level(0) : null;
+  const details = sim.surface ? cubicField(sim.surface,p,sim.n) : null;
   const height = details
     ? details.x
     : rise.sub(bed.y.mul(0.088)).add(edge.mul(0.047)).add(vein.mul(0.029));

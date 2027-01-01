@@ -19,7 +19,7 @@ import {
 
 import { writeOnly } from '@utils/storageField';
 
-import { brushHit } from './brush';
+import { brushHit, scrapeProfile } from './brush';
 import { succession } from './decay';
 import { development } from './maturation';
 import { sensitivity } from './speciesPalette';
@@ -201,8 +201,8 @@ export function growthPass(n, source, target, points, u, macro, threads) {
       .sub(total(age).min(1).mul(0.00085).add(gel.w.mul(0.001)).mul(phase))
       .max(0);
     if (reclaimed) food = reclaimed.select(0.48, food);
-    const groove = mix(gel.y, avgBed.y, phase.mul(0.12)).mul(
-      float(1).sub(phase.mul(0.002))
+    const groove = mix(gel.y, avgBed.y, phase.mul(0.028)).mul(
+      float(1).sub(phase.mul(0.0005))
     );
     const trail = mix(gel.w, avgBed.w, 0.28)
       .mul(mix(0.978, 0.989, u.lifecycle))
@@ -219,13 +219,16 @@ export function growthPass(n, source, target, points, u, macro, threads) {
       mix(gel.w, trail, phase)
     ).toVar();
     const hit = brushHit(at, u);
-    const cut = hit.mul(u.tool.equal(5).select(1, 0));
+    const { cut, berm } = scrapeProfile(at, u);
     const block = hit.mul(u.tool.equal(6).select(1, 0));
     const feed = hit.mul(u.tool.equal(7).select(1, 0));
+    const rimTrace = cut.mul(cut.oneMinus()).mul(4);
     const smear = hash(instanceIndex)
-      .greaterThan(0.989)
-      .select(incoming.mul(0.005), vec4(0));
-    age.assign(mix(age, smear, smoothstep(0, 0.32, cut)));
+      .greaterThan(0.995)
+      .select(incoming.mul(0.004).mul(rimTrace), vec4(0));
+    const hasCulture = smoothstep(0.4, 3.5, total(prev));
+    age.addAssign(prev.clamp(0, 40).mul(berm).mul(hasCulture).mul(0.24));
+    age.assign(mix(age.min(155), smear, smoothstep(0, 0.28, cut)));
     age.assign(
       mix(age, mask(u.tool).mul(4), hit.mul(u.tool.lessThan(4).select(1, 0)))
     );

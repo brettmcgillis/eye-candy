@@ -43,3 +43,33 @@ export function brushHit(at, u) {
   });
   return hit;
 }
+
+export function scrapeProfile(at, u) {
+  const { count, segments, widths } = u.brush;
+  const cut = float(0).toVar();
+  const berm = float(0).toVar();
+  const evalSeg = (segment, radius) => {
+    const line = segment.zw.sub(segment.xy);
+    const local = at.sub(segment.xy);
+    const t = local.dot(line).div(line.dot(line).max(0.000001)).saturate();
+    const distance = local.sub(line.mul(t)).length();
+    const segCut = smoothstep(radius.mul(0.76), radius, distance).oneMinus();
+    const segBerm = smoothstep(
+      radius.mul(0.84),
+      radius.mul(1.12),
+      distance
+    ).mul(smoothstep(radius.mul(1.52), radius.mul(1.12), distance));
+    cut.assign(cut.max(segCut));
+    berm.assign(berm.max(segBerm));
+  };
+  If(u.paint.greaterThan(0).and(u.tool.equal(5)), () => {
+    If(count.greaterThan(0), () => {
+      Loop(count, ({ i }) => {
+        evalSeg(segments.element(i), widths.element(i));
+      });
+    }).Else(() => {
+      evalSeg(u.picked ? u.picked.element(0) : u.stroke, u.radius);
+    });
+  });
+  return { cut, berm: berm.mul(cut.oneMinus()) };
+}

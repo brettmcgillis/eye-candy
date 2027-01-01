@@ -23,7 +23,7 @@ import { spores } from '../utils/optics';
 import { grain, sample, velvet } from '../utils/surface';
 import Hyphae from './Hyphae';
 
-function ColonyLayers({ sim }) {
+function ColonyLayers({ sim, under = false }) {
   const layers = isMobileDevice() ? 3 : 6;
   const geometry = useMemo(() => {
     const grid = new PlaneGeometry(6, 6, 144, 144);
@@ -60,7 +60,7 @@ function ColonyLayers({ sim }) {
   useResource(material);
   return (
     <>
-      {sim.macro && <Hyphae sim={sim} />}
+      {sim.macro && <Hyphae sim={sim} under={under} />}
       <mesh rotation-x={-Math.PI / 2} geometry={geometry} material={material} />
     </>
   );

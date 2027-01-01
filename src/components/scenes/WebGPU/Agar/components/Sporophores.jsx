@@ -20,7 +20,8 @@ import {
 import isMobileDevice from '@utils/isMobileDevice';
 
 import useResource from '../hooks/useResource';
-import { sample } from '../utils/surface';
+import { submergedAgarHeight } from '../utils/submergedOptics';
+import { cubicField, sample } from '../utils/surface';
 
 function branches() {
   const g = new InstancedBufferGeometry();
@@ -61,7 +62,7 @@ function branches() {
   g.instanceCount = isMobileDevice() ? 3500 : 11000;
   return g;
 }
-function Sporophores({ sim }) {
+function Sporophores({ sim, under = false }) {
   const geo = useMemo(branches, []);
   const mat = useMemo(() => {
     const m = new MeshBasicNodeMaterial();
@@ -90,16 +91,29 @@ function Sporophores({ sim }) {
       .mul(clump.mul(0.9).add(0.26))
       .mul(sim.u.fuzz);
     const root = p.sub(0.5).mul(6);
-    m.positionNode = vec3(root.x, s.height, root.y.negate()).add(axis.mul(h));
+    const rootY =
+      under && sim.immersion
+        ? mix(
+            submergedAgarHeight(cubicField(sim.immersion, p, 256), s),
+            s.height,
+            smoothstep(2.2, 11.5, s.age)
+          ).sub(0.002)
+        : s.height;
+    m.positionNode = vec3(root.x, rootY, root.y.negate()).add(axis.mul(h));
     const tone = attribute('tone', 'float');
     const tint = mix(
       vec3(0.29, 0.44, 0.34),
       vec3(0.105, 0.052, 0.033),
       smoothstep(0, 4, s.mass.z)
     );
-    m.colorNode = varying(tint.mul(tone.add(0.24)).add(tone.pow(4).mul(0.016)));
+    const lit = tint.mul(tone.add(0.24)).add(tone.pow(4).mul(0.016));
+    m.colorNode = varying(
+      under
+        ? lit.mul(0.82).add(vec3(0.65, 0.56, 0.42).mul(tone.pow(2)).mul(0.22))
+        : lit
+    );
     return m;
-  }, [sim]);
+  }, [sim, under]);
   useResource(geo);
   useResource(mat);
   return <mesh geometry={geo} material={mat} frustumCulled={false} />;

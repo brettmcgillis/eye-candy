@@ -1,0 +1,38 @@
+[data-agar-overlay-portal] .scene-controls {
+  width: max-content;
+  max-width: 92vw;
+  gap: 5px;
+  padding: 8px 12px;
+  border-radius: 24px;
+  background: rgb(19 17 22 / 84%);
+  color: #fff6e7;
+}
+[data-agar-overlay-portal] button {
+  cursor: pointer;
+  height: 30px;
+  min-width: 30px;
+  font-size: 20px;
+  border-radius: 50%;
+}
+[data-agar-overlay-portal] .culture {
+  min-width: 20px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #ffffff60;
+  margin: 0 3px;
+}
+[data-agar-overlay-portal] .speed {
+  font: 600 12px monospace;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+}
+[data-agar-overlay-portal] button[aria-pressed='true'] {
+  outline: 1px solid #fff6e7;
+  outline-offset: 2px;
+}
+[data-agar-overlay-portal] button:hover {
+  filter: brightness(1.3);
+  background-color: #ffffff26;
+}

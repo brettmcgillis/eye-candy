@@ -41,6 +41,7 @@
 **WorkInProgress**
 
 - [Abandoned](src/components/scenes/WebGPU/Abandoned/todo.md)
+- [Agar](src/components/scenes/WebGPU/Agar/todo.md)
 - [Aisle9](src/components/scenes/WebGPU/Aisle9/todo.md)
 - [AllHandsOffDeck](src/components/scenes/WebGPU/AllHandsOffDeck/todo.md)
 - [AllMyFriendsAreGhosts](src/components/scenes/WebGPU/AllMyFriendsAreGhosts/todo.md)
@@ -83,6 +84,7 @@
 - [Nesting Boxes](src/components/scenes/WebGPU/NestingBoxes/todo.md)
 - [NetworkTest](src/components/scenes/WebGPU/NetworkTest/todo.md)
 - [OneInTheHand](src/components/scenes/WebGPU/OneInTheHand/todo.md)
+- [Ossuary](src/components/scenes/WebGPU/Ossuary/todo.md)
 - [Party Line](src/components/scenes/WebGPU/PartyLine/todo.md)
 - [PolicePresence](src/components/scenes/WebGPU/PolicePresence/todo.md)
 - [Pour One Out](src/components/scenes/WebGPU/PourOneOut/todo.md)

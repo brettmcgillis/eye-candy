@@ -25,7 +25,7 @@ import isMobileDevice from '@utils/isMobileDevice';
 
 import useResource from '../hooks/useResource';
 
-function lens(gl, scene, camera, sim, under) {
+function lens(gl, scene, camera, sim, under, samples) {
   const image = pass(scene, camera);
   const rgb = image.getTextureNode('output');
   const depth = image.getTextureNode('depth');
@@ -38,7 +38,6 @@ function lens(gl, scene, camera, sim, under) {
   const camWorld = uniform(new Matrix4());
   const invProj = uniform(new Matrix4());
   const lightDir = uniform(new Vector3(-0.48, 0.78, -0.38));
-  const samples = isMobileDevice() ? 9 : 19;
   const marchSteps = isMobileDevice() ? 6 : 10;
   const pipeline = new RenderPipeline(gl);
   pipeline.outputNode = Fn(() => {
@@ -46,7 +45,13 @@ function lens(gl, scene, camera, sim, under) {
     const distance = (at) =>
       perspectiveDepthToViewZ(depth.sample(at).r, near, far).negate();
     const z = distance(p).toVar();
-    const coc = focus.div(z).sub(1).mul(aperture).clamp(-10, 10);
+    // Blur is measured on a 1080-tall frame, so it holds at any resolution.
+    const coc = focus
+      .div(z)
+      .sub(1)
+      .mul(aperture)
+      .clamp(-10, 10)
+      .mul(screenSize.y.div(1080));
     const sum = rgb.sample(p).rgb.toVar();
     const weight = float(1).toVar();
     Loop(samples, ({ i }) => {
@@ -137,13 +142,19 @@ function lens(gl, scene, camera, sim, under) {
     },
   };
 }
-function MacroLens({ sim, under, config, focusAt }) {
+function MacroLens({
+  sim,
+  under,
+  config,
+  focusAt,
+  samples = isMobileDevice() ? 9 : 19,
+}) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const rig = useMemo(
-    () => lens(gl, scene, camera, sim, under),
-    [gl, scene, camera, sim, under]
+    () => lens(gl, scene, camera, sim, under, samples),
+    [gl, scene, camera, sim, under, samples]
   );
   useResource(rig);
   const target = useMemo(() => new Vector3(), []);

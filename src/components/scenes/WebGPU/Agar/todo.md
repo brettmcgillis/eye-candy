@@ -26,8 +26,6 @@
 - [ ] Get video of the culture scraped off in the argyle shape.
 - [ ] get video of cultures timelapse growing into the argyle shape
 
-### // Presets
-
 ## // Presets
 
 ## // Features

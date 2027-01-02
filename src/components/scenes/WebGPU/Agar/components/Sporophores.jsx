@@ -23,23 +23,32 @@ import useResource from '../hooks/useResource';
 import { submergedAgarHeight } from '../utils/submergedOptics';
 import { cubicField, sample } from '../utils/surface';
 
+// Height, radius and tone of each ring round a spore head, stem to crown.
+const HEAD = [
+  [0.02, 0.046, 1.05],
+  [0.055, 0.069, 1.32],
+  [0.094, 0.058, 1.62],
+  [0.125, 0.004, 1.9],
+];
+
 function branches() {
+  const sides = isMobileDevice() ? 5 : 7;
   const g = new InstancedBufferGeometry();
   const pos = [];
   const indices = [];
   const tone = [];
   function ring(x, y, z, r, t) {
     const k = tone.length;
-    for (let i = 0; i < 5; i += 1) {
-      const a = i * Math.PI * 0.4;
+    for (let i = 0; i < sides; i += 1) {
+      const a = (i * Math.PI * 2) / sides;
       pos.push(x + r * Math.cos(a), y, z + r * Math.sin(a));
       tone.push(t * (0.73 + 0.27 * Math.cos(a)));
     }
     if (y !== 0 && k > 0 && t > 0) {
-      for (let i = 0; i < 5; i += 1) {
+      for (let i = 0; i < sides; i += 1) {
         const j = k + i;
-        const l = k + ((i + 1) % 5);
-        indices.push(j - 5, j, l, l, l - 5, j - 5);
+        const l = k + ((i + 1) % sides);
+        indices.push(j - sides, j, l, l, l - sides, j - sides);
       }
     }
   }
@@ -53,8 +62,7 @@ function branches() {
     ring(0.04, 0.52, 0, 0.019, 0);
     ring(x * 0.78, 0.68, z * 0.78, 0.015, 0.76);
     ring(x, y, z, 0.01, 0.86);
-    ring(x, y + 0.06, z, 0.072, 1.4);
-    ring(x, y + 0.117, z, 0.004, 1.9);
+    HEAD.forEach(([lift, r, t]) => ring(x, y + lift, z, r, t));
   }
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('tone', new Float32BufferAttribute(tone, 1));

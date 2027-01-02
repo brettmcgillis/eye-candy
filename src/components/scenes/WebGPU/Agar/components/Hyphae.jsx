@@ -56,7 +56,10 @@ function createFilaments(sim, under = false) {
       sim.cinema ? vec3(s.details.z, 0, s.details.w).mul(t.mul(t)) : vec3(0)
     );
   const across = cameraWorldMatrix.element(0).xyz;
-  const width = positionLocal.x.mul(0.006).mul(t.mul(0.89).oneMinus());
+  // Macro film is shot close enough to see single strands, so they thin out.
+  const width = positionLocal.x
+    .mul(sim.cinema ? 0.0026 : 0.006)
+    .mul(t.mul(0.8).oneMinus());
   const center = p.sub(0.5).mul(6);
   const rootY =
     under && sim.immersion
@@ -78,6 +81,8 @@ function createFilaments(sim, under = false) {
     .mul(t.mul(0.78).add(0.45))
     .mul(facing.mul(0.74).add(0.49))
     .add(rim.mul(t));
+  // Rounds the flat card off into a strand.
+  const barrel = varying(positionLocal.x).mul(2).pow(2).mul(0.55).oneMinus();
   m.colorNode = varying(
     under
       ? lit
@@ -86,12 +91,12 @@ function createFilaments(sim, under = false) {
             vec3(1.05, 0.94, 0.76).mul(t.pow(1.4)).mul(halo.mul(0.55).add(0.28))
           )
       : lit
-  );
+  ).mul(barrel);
   return m;
 }
 function Hyphae({ sim, under = false }) {
   const geometry = useMemo(() => {
-    const plane = new PlaneGeometry(1, 1, 1, 2);
+    const plane = new PlaneGeometry(1, 1, 1, isMobileDevice() ? 2 : 4);
     const g = new InstancedBufferGeometry();
     g.index = plane.index;
     g.attributes = plane.attributes;

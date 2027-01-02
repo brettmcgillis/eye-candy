@@ -1,0 +1,1 @@
+import{P as s,Q as o}from"./three.tsl-BOr7guoi.js";import{at as c,Y as i,a3 as t,au as r}from"./index-CcFe0yOY.js";function m(a,n){const e=new c(a,n);return e.type=i,e.generateMipmaps=!1,e.minFilter=t,e.magFilter=t,e.wrapS=r,e.wrapT=r,e}const u=a=>s(a).setAccess(o.READ_ONLY),T=a=>s(a).setAccess(o.WRITE_ONLY);export{m as c,u as r,T as w};
